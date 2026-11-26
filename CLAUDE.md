@@ -12,7 +12,7 @@ Default labels: the seven canonical triage roles, names unchanged. See `docs/age
 
 ### Domain docs
 
-Single-context: one `CONTEXT.md` at the root (the glossary), ADRs in `docs/adr/`. See `docs/agents/domain.md`.
+Single-context: one `AGENTS.md` at the root (the glossary), ADRs in `docs/adr/`. See `docs/agents/domain.md`.
 
 ### External peers
 
