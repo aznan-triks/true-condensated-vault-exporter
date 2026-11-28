@@ -114,6 +114,7 @@ const TRACKED_SETTING_KEYS: readonly (keyof ExporterSettings)[] = [
 	'documentTitle',
 	'rememberTargetSelection',
 	'autoRevealOutput',
+	'postExportCommand',
 	'progressPanelAutoCloseSeconds',
 	'scopeRoot',
 	'scopeTag',
@@ -141,6 +142,7 @@ const RESETTABLE_KEYS: readonly (keyof ExporterSettings)[] = [
 	'externalOutputFolder',
 	'progressPanelAutoCloseSeconds',
 	'autoRevealOutput',
+	'postExportCommand',
 	'scopeRoot',
 	'excludedFolders',
 	'excludedFiles',
@@ -324,6 +326,19 @@ export class VaultExporterSettingsTab extends PluginSettingTab {
 			'Automatically reveal the first exported file in the desktop file manager when an export succeeds.',
 			'autoRevealOutput'
 		);
+		const postCommand = this.createSetting(
+			behaviorSection,
+			'Run Command After Export',
+			'Shell command started in the background, from the vault folder, after each successful export (for example a script that uploads new files). Leave empty to disable.'
+		);
+		postCommand.setting.addText((text) => {
+			text.setValue(this.plugin.settings.postExportCommand);
+			text.onChange((val) => {
+				this.plugin.settings.postExportCommand = val.trim();
+				this.scheduleSave();
+			});
+		});
+		this.track(postCommand.row, postCommand.setting, 'postExportCommand');
 		const autoClose = this.createSetting(
 			behaviorSection,
 			'Progress Panel Auto-Close',

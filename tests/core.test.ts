@@ -1375,6 +1375,12 @@ describe('settings', () => {
 		expect(merged.externalOutputFolder).toBe('C:\\Exports');
 	});
 
+	it('keeps the post-export command off by default and trims a saved one', () => {
+		expect(DEFAULT_SETTINGS.postExportCommand).toBe('');
+		expect(mergeSettings({ postExportCommand: '  python sync.py  ' }).postExportCommand).toBe('python sync.py');
+		expect(mergeSettings({ postExportCommand: 42 as unknown as string }).postExportCommand).toBe('');
+	});
+
 	it('normalizes remembered target preferences and supports opting out', () => {
 		const settings = mergeSettings({ rememberTargetSelection: false, lastSelectedTargets: ['zip', 'html', 'zip', 'invalid'] });
 		expect(settings.rememberTargetSelection).toBe(false);

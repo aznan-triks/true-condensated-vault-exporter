@@ -90,3 +90,29 @@ export async function openFolder(folderPath: string): Promise<boolean> {
 		return false;
 	}
 }
+
+/**
+ * Starts a shell command detached from Obsidian (no window, output ignored).
+ * Returns false when Node's child_process is unavailable or the spawn fails.
+ */
+export function runDetachedCommand(command: string, cwd?: string): boolean {
+	try {
+		const hostWindow = (globalThis as { window?: { require?: (id: string) => unknown } }).window;
+		const loader = typeof hostWindow?.require === 'function'
+			? hostWindow.require
+			: typeof require === 'function' ? require : null;
+		const childProcess = loader?.('child_process') as {
+			spawn?: (cmd: string, options: Record<string, unknown>) => { unref?: () => void; on?: (event: string, cb: (err: unknown) => void) => void };
+		} | null;
+		if (typeof childProcess?.spawn !== 'function') return false;
+		const child = childProcess.spawn(command, {
+			shell: true, detached: true, windowsHide: true, stdio: 'ignore', ...(cwd ? { cwd } : {}),
+		});
+		child.on?.('error', (error) => console.warn('[vault-exporter] Post-export command failed:', error));
+		child.unref?.();
+		return true;
+	} catch (error: unknown) {
+		console.warn('[vault-exporter] Could not start the post-export command:', error);
+		return false;
+	}
+}

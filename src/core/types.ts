@@ -72,6 +72,8 @@ export interface ExporterSettings {
 	progressPanelAutoCloseSeconds: number;
 	/** Automatically reveal the first output in the desktop file manager on success */
 	autoRevealOutput: boolean;
+	/** Shell command started (detached, in the vault folder) after a successful export; empty disables it */
+	postExportCommand: string;
 	/** Folder from which relative scanning occurs, empty string means vault root */
 	scopeRoot: string;
 	/** Folders to strictly exclude (exact relative paths or prefix match) */
@@ -158,6 +160,7 @@ export const DEFAULT_SETTINGS: ExporterSettings = {
 	lastSelectedTargets: ['all'],
 	progressPanelAutoCloseSeconds: 8,
 	autoRevealOutput: false,
+	postExportCommand: '',
 	scopeRoot: '',
 	excludedFolders: ['.obsidian', '.trash', '.git'],
 	excludedFiles: [],
@@ -198,6 +201,7 @@ export const DEFAULT_SETTINGS: ExporterSettings = {
 const STRING_SETTING_KEYS = [
 	'documentTitle',
 	'externalOutputFolder',
+	'postExportCommand',
 	'scopeRoot',
 	'scopeTag',
 	'notebooklmOutputPath',
@@ -248,6 +252,7 @@ export function mergeSettings(loaded: unknown): ExporterSettings {
 	}
 	result.htmlFooterText = result.htmlFooterText.slice(0, 200);
 	result.externalOutputFolder = result.externalOutputFolder.trim().slice(0, 400);
+	result.postExportCommand = result.postExportCommand.trim().slice(0, 1000);
 	result.outputExtension = normalizeExtension(result.outputExtension);
 	result.splitFileExtension = normalizeExtension(result.splitFileExtension);
 

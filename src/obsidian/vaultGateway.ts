@@ -7,7 +7,7 @@
 import { App, FileSystemAdapter, TFile, normalizePath, Platform } from 'obsidian';
 import { ExportGateway, ExporterSettings, VaultFile } from '../core/types';
 import { compileFilter, isFileIncluded, isTagScopeMatch, reservedOutputPaths } from '../core/filter';
-import { openFolder, pickFolder, resolveElectronShell } from './electronBridge';
+import { openFolder, pickFolder, resolveElectronShell, runDetachedCommand } from './electronBridge';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -256,6 +256,12 @@ export class ObsidianVaultGateway implements ExportGateway {
 	async pickOutputFolder(defaultPath?: string): Promise<string | null> {
 		if (Platform.isMobile) return null;
 		return pickFolder(defaultPath && defaultPath.trim() ? defaultPath : this.getVaultBasePath() ?? undefined);
+	}
+
+	/** Starts the user's post-export command in the vault folder (desktop only); false otherwise. */
+	runPostExportCommand(command: string): boolean {
+		if (Platform.isMobile || !command.trim()) return false;
+		return runDetachedCommand(command, this.getVaultBasePath() ?? undefined);
 	}
 
 	/** Opens a folder in the OS file manager (desktop only); false otherwise. */

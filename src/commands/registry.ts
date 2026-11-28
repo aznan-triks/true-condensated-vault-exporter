@@ -128,11 +128,18 @@ export async function executeTargets(ctx: UiContext, targets: ExportTarget[], op
 			panel.log(revealed ? 'Output folder opened automatically.' : 'Could not open the output folder automatically.', !revealed);
 			revealFailed = !revealed;
 		}
+		let commandFailed = false;
+		if (effectiveSettings.postExportCommand.trim()) {
+			const started = ctx.gateway.runPostExportCommand(effectiveSettings.postExportCommand);
+			panel.log(started ? 'Post-export command started.' : 'Could not start the post-export command.', !started);
+			commandFailed = !started;
+		}
 		const summary = result.written.length + ' files · ' + formatBytes(result.totalBytes)
 			+ (result.skippedFiles.length > 0 ? ' · ' + result.skippedFiles.length + ' skipped' : '')
 			+ ' · ' + formatDuration(result.durationMs);
 		new Notice('✓ ' + label + ' finished (' + summary + ').'
-			+ (revealFailed ? ' The output folder could not be opened automatically.' : ''));
+			+ (revealFailed ? ' The output folder could not be opened automatically.' : '')
+			+ (commandFailed ? ' The post-export command could not be started.' : ''));
 	} catch (err: unknown) {
 		if (err instanceof ExportCancelledError) {
 			outcome = 'cancelled';
