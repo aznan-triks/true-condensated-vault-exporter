@@ -16,7 +16,7 @@ import { OutputPlan, planSplitFiles } from './exportSplit';
 import { buildPreparedZip, prepareZipEntry, PreparedZipEntry, zipEntryName, validateZipEntryNames } from '../core/zip';
 import { canonicalOutputPath, externalFolderBase, resolveOutputSettings, usesExternalOutputFolder, vaultRelativeOutputPath } from '../core/outputTarget';
 import { chunkNotesByWords } from '../core/chunker';
-import { appendFileStemSuffix } from '../core/extension';
+import { appendFileStemSuffix, effectiveSplitExtension, normalizeExtension } from '../core/extension';
 import { formatForMarkdown } from '../core/markdownFormatter';
 import { formatForNotebookLM } from '../core/notebooklmFormatter';
 
@@ -41,6 +41,8 @@ export interface ExportResult {
 	written: { path: string; bytes: number }[];
 	/** Notes skipped because their content could not be read */
 	skippedFiles: string[];
+	/** Stale previously-exported files removed when cleanStaleExports is enabled */
+	cleanedFiles?: string[];
 	totalBytes: number;
 	durationMs: number;
 }
@@ -439,7 +441,46 @@ export async function runExports(
 		checkCancelled(signal, snapshot);
 	}
 
+	let cleanedFiles: string[] = [];
+	if (settings.cleanStaleExports && !settings.onlyFile && typeof gateway.cleanStaleOutputs === 'function') {
+		const dirsToClean = new Set<string>();
+		if (usesExternalOutputFolder(settings)) {
+			const extBase = externalFolderBase(settings.externalOutputFolder);
+			if (!vaultBasePath || canonicalOutputPath(extBase) !== canonicalOutputPath(vaultBasePath)) {
+				dirsToClean.add(extBase);
+			}
+		}
+		if (splitRequested && settings.splitOutputFolder.trim()) {
+			const splitDir = settings.splitOutputFolder.trim();
+			if (!vaultBasePath || canonicalOutputPath(splitDir) !== canonicalOutputPath(vaultBasePath)) {
+				dirsToClean.add(splitDir);
+			}
+		}
+		const allowedExts = new Set<string>(['.md', '.txt', '.html']);
+		const globalExt = normalizeExtension(settings.outputExtension);
+		if (globalExt) allowedExts.add(globalExt);
+		const splitExt = effectiveSplitExtension(settings);
+		if (splitExt) allowedExts.add(splitExt);
+		const keptPaths = written.map((w) => w.path);
+		for (const dir of dirsToClean) {
+			checkCancelled(signal, snapshot);
+			const removed = await gateway.cleanStaleOutputs(dir, keptPaths, [...allowedExts]);
+			if (removed.length > 0) {
+				cleanedFiles = cleanedFiles.concat(removed);
+				onProgress({
+					stage: 'Cleaning stale outputs',
+					current: removed.length,
+					total: removed.length,
+					log: 'Removed ' + removed.length + ' stale file(s) from ' + dir,
+				});
+			}
+		}
+	}
+
 	const result = snapshot();
+	if (cleanedFiles.length > 0) {
+		result.cleanedFiles = cleanedFiles;
+	}
 	onProgress({ stage: 'Completed', current: 1, total: 1, log: 'Export finished: ' + written.length + ' files.' });
 	return result;
 }

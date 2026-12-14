@@ -1,9 +1,0 @@
-node_modules/
-main.js
-*.log
-.obsidian/
-.claude-memory/
-
-# Temporary local backups
-_backup_*/
-KANBAN.md

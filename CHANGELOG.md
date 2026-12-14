@@ -1,18 +1,26 @@
+<!-- changelog: en -->
 # Changelog
 
 > Release notes since **2.3.0** include both **Plain** (everyday summary) and **Technical** (engineering details) notes — use the **Plain / Technical / All** switch in **Settings → Changelog** to read the level of detail you prefer.
 
-## Unreleased
-
-## [2.3.2] - 2026-11-14
+## [2.3.2] - 2026-11-14 — Automatic Multi-Part Chunking for NotebookLM
 
 ### Added
-- **Plain:** Added automatic multi-part document chunking (`maxWordsPerFile`) for NotebookLM. Whenever an export file (consolidated Markdown, consolidated NotebookLM, or folder-grouped split file) would exceed the NotebookLM source capacity limit (500,000 words), it is now automatically divided into clean, numbered parts (e.g. `games - Part 1.md`, `games - Part 2.md`) that upload to NotebookLM without "Source too long" errors.
-- **Technical:** Introduced pure `src/core/chunker.ts` with allocation-free word counting via native `Intl.Segmenter` (falling back to Unicode whitespace scanning), safe threshold calculation (`effectiveWordLimit` with a 4% buffer for 500,000 words against markdown tokenizer discrepancies), single-note subdivision (`chunkSingleNote`), and multi-note partitioning (`chunkNotesByWords`). Persisted `maxWordsPerFile` in `src/core/types.ts` (default 500,000, 0 to disable), added Settings control in `src/settings/SettingsTab.ts`, updated `formatForMarkdown` and `formatForNotebookLM` to carry chunk metadata with continuous document numbering and TOC references, wired multi-part plans into `consolidatedPlans` and `planSplitFiles` (`exportSplit.ts` and `exportOrchestrator.ts`), and extended `isReservedPathMatch` in `src/core/filter.ts` to protect chunked export outputs from feedback loop re-ingestion.
+
+**Plain** :
+- **Automatic multi-part export chunking**: large exports exceeding NotebookLM's 500,000-word limit are now split into clean numbered parts so uploads succeed without size errors.
+
+**Technical** :
+- `src/core/chunker.ts`, `src/core/types.ts`, `src/settings/SettingsTab.ts`: added `maxWordsPerFile` (default 500,000), `Intl.Segmenter` word counting, `effectiveWordLimit` (4% safety buffer), `chunkSingleNote`, and `chunkNotesByWords`.
+- `src/features/exportSplit.ts`, `src/features/exportOrchestrator.ts`, `src/core/filter.ts`: wired multi-part plans with continuous document numbering/TOC and extended `isReservedPathMatch` to block re-ingestion.
 
 ### Fixed
-- **Plain:** Fixed NotebookLM rejecting large export files with "Source too long. Word count should be less than 500000". Long notes with soft-wrapped paragraphs now subdivide cleanly without exceeding word limits, document numbering across multi-part exports stays accurate, and exported part files are never re-ingested into future scans regardless of filename casing.
-- **Technical:** Implemented `splitLargeText` in `src/core/chunker.ts` to ensure lines/paragraphs exceeding `limit` are split at word boundaries; anchored `totalOriginalNotes` to expanded note length in `chunkNotesByWords` and `exportSplit.ts` to prevent `[2/1]` document indexing anomalies; widened `effectiveWordLimit` to cap any value `>= 480000`; and updated `isReservedPathMatch` in `src/core/filter.ts` with case-insensitive stem matching for chunked parts.
+
+**Plain** :
+- **Reliable splitting and scan protection**: long soft-wrapped notes divide cleanly within limits, document numbering stays accurate across parts, and exported part files are never re-scanned regardless of filename casing.
+
+**Technical** :
+- `src/core/chunker.ts`, `src/features/exportSplit.ts`, `src/core/filter.ts`: added word-boundary `splitLargeText`, anchored `totalOriginalNotes` to expanded length, capped `effectiveWordLimit >= 480000`, and made chunk stem matching case-insensitive.
 
 ## [2.3.1] - 2026-11-07
 

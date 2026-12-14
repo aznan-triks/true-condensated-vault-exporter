@@ -23,25 +23,94 @@ export interface FilterOptions {
 	reservedPaths?: string[];
 }
 
+interface CompiledReservedPath {
+	norm: string;
+	folderPrefix: string;
+	partPrefix?: string;
+	lowerPartPrefix?: string;
+	lowerExt?: string;
+	folder?: string;
+}
+
 export interface CompiledFilter {
 	scopeRootNorm: string;
 	includeCanvas: boolean;
 	onlyPathNorm: string;
 	reservedPathsNorm: string[];
+	reservedMatchers: CompiledReservedPath[];
 	excludedFilesNorm: string[];
+	excludedFilesSet: ReadonlySet<string>;
+	excludedFileSuffixes: string[];
 	excludedFoldersNorm: string[];
+	excludedFoldersSet: ReadonlySet<string>;
+	excludedFolderPrefixes: string[];
 	excludedPrefixesNorm: string[];
 }
 
+function compileReservedPath(normReserved: string): CompiledReservedPath {
+	const compiled: CompiledReservedPath = {
+		norm: normReserved,
+		folderPrefix: normReserved + '/',
+	};
+	const lastDotReserved = normReserved.lastIndexOf('.');
+	if (lastDotReserved > 0) {
+		const reservedStem = normReserved.slice(0, lastDotReserved);
+		const lastSlashReserved = reservedStem.lastIndexOf('/');
+		compiled.partPrefix = reservedStem + ' - Part ';
+		compiled.lowerPartPrefix = reservedStem.toLowerCase() + ' - part ';
+		compiled.lowerExt = normReserved.slice(lastDotReserved).toLowerCase();
+		compiled.folder = lastSlashReserved > 0 ? reservedStem.slice(0, lastSlashReserved) : '';
+	}
+	return compiled;
+}
+
+function matchesCompiledReserved(normPath: string, reserved: CompiledReservedPath): boolean {
+	if (normPath === reserved.norm || normPath.startsWith(reserved.folderPrefix)) {
+		return true;
+	}
+	if (!reserved.partPrefix || !reserved.lowerPartPrefix || !reserved.lowerExt) {
+		return false;
+	}
+	const lastDotPath = normPath.lastIndexOf('.');
+	if (lastDotPath <= 0) {
+		return false;
+	}
+	if (normPath.slice(lastDotPath).toLowerCase() !== reserved.lowerExt) {
+		return false;
+	}
+	const pathStem = normPath.slice(0, lastDotPath);
+	if (pathStem.startsWith(reserved.partPrefix) && /^\d+$/.test(pathStem.slice(reserved.partPrefix.length))) {
+		return true;
+	}
+	const lowerPathStem = pathStem.toLowerCase();
+	if (lowerPathStem.startsWith(reserved.lowerPartPrefix) && /^\d+$/.test(lowerPathStem.slice(reserved.lowerPartPrefix.length))) {
+		const lastSlashPath = pathStem.lastIndexOf('/');
+		const folderPath = lastSlashPath > 0 ? pathStem.slice(0, lastSlashPath) : '';
+		if (reserved.folder === folderPath) {
+			return true;
+		}
+	}
+	return false;
+}
+
 export function compileFilter(options: FilterOptions): CompiledFilter {
+	const reservedPathsNorm = (options.reservedPaths ?? []).map((p) => pathKey(p)).filter(Boolean);
+	const excludedFilesNorm = options.excludedFiles.map((f) => pathKey(f).toLowerCase()).filter(Boolean);
+	const excludedFoldersNorm = options.excludedFolders.map((f) => pathKey(f).toLowerCase()).filter(Boolean);
+	const excludedPrefixesNorm = options.excludedPrefixes.map((p) => pathKey(p).toLowerCase()).filter(Boolean);
 	return {
 		scopeRootNorm: options.scopeRoot ? pathKey(options.scopeRoot) : '',
 		includeCanvas: Boolean(options.includeCanvas),
 		onlyPathNorm: options.onlyPath ? pathKey(options.onlyPath) : '',
-		reservedPathsNorm: (options.reservedPaths ?? []).map((p) => pathKey(p)).filter(Boolean),
-		excludedFilesNorm: options.excludedFiles.map((f) => pathKey(f).toLowerCase()).filter(Boolean),
-		excludedFoldersNorm: options.excludedFolders.map((f) => pathKey(f).toLowerCase()).filter(Boolean),
-		excludedPrefixesNorm: options.excludedPrefixes.map((p) => pathKey(p).toLowerCase()).filter(Boolean),
+		reservedPathsNorm,
+		reservedMatchers: reservedPathsNorm.map(compileReservedPath),
+		excludedFilesNorm,
+		excludedFilesSet: new Set(excludedFilesNorm),
+		excludedFileSuffixes: excludedFilesNorm.filter((f) => f.includes('/')).map((f) => '/' + f),
+		excludedFoldersNorm,
+		excludedFoldersSet: new Set(excludedFoldersNorm),
+		excludedFolderPrefixes: excludedFoldersNorm.filter((f) => f.includes('/')).map((f) => f + '/'),
+		excludedPrefixesNorm,
 	};
 }
 
@@ -102,37 +171,7 @@ export function isCleanExportArtifact(fileName: string): boolean {
  * (e.g. "Vault export - Part 1.md" for reserved "Vault export.md").
  */
 export function isReservedPathMatch(normPath: string, normReserved: string): boolean {
-	if (normPath === normReserved || normPath.startsWith(normReserved + '/')) {
-		return true;
-	}
-	const lastDotReserved = normReserved.lastIndexOf('.');
-	if (lastDotReserved > 0) {
-		const reservedStem = normReserved.slice(0, lastDotReserved);
-		const reservedExt = normReserved.slice(lastDotReserved);
-		const lastDotPath = normPath.lastIndexOf('.');
-		if (lastDotPath > 0) {
-			const pathStem = normPath.slice(0, lastDotPath);
-			const pathExt = normPath.slice(lastDotPath);
-			if (pathExt.toLowerCase() === reservedExt.toLowerCase()) {
-				const prefix = reservedStem + ' - Part ';
-				if (pathStem.startsWith(prefix) && /^\d+$/.test(pathStem.slice(prefix.length))) {
-					return true;
-				}
-				const lowerPrefix = reservedStem.toLowerCase() + ' - part ';
-				const lowerPathStem = pathStem.toLowerCase();
-				if (lowerPathStem.startsWith(lowerPrefix) && /^\d+$/.test(lowerPathStem.slice(lowerPrefix.length))) {
-					const lastSlashReserved = reservedStem.lastIndexOf('/');
-					const lastSlashPath = pathStem.lastIndexOf('/');
-					const folderReserved = lastSlashReserved > 0 ? reservedStem.slice(0, lastSlashReserved) : '';
-					const folderPath = lastSlashPath > 0 ? pathStem.slice(0, lastSlashPath) : '';
-					if (folderReserved === folderPath) {
-						return true;
-					}
-				}
-			}
-		}
-	}
-	return false;
+	return matchesCompiledReserved(normPath, compileReservedPath(normReserved));
 }
 
 /**
@@ -155,19 +194,14 @@ export function isFileIncluded(relativePath: string, options: FilterOptions | Co
 		return false;
 	}
 
-	// Our own clean-export artifacts are never re-ingested (prevents a second
-	// feedback loop for the "Export current note" command).
-	const base = normPath.split('/').pop() ?? '';
-	if (isCleanExportArtifact(base)) {
-		return false;
-	}
-
 	const parts = normPath.split('/');
 	const fileName = parts[parts.length - 1] ?? '';
-	const parentFolder = parts.length > 1 ? parts.slice(0, -1).join('/') : '';
-	const lowerNormPath = normPath.toLowerCase();
-	const lowerFileName = fileName.toLowerCase();
-	const lowerParentFolder = parentFolder.toLowerCase();
+
+	// Our own clean-export artifacts are never re-ingested (prevents a second
+	// feedback loop for the "Export current note" command).
+	if (isCleanExportArtifact(fileName)) {
+		return false;
+	}
 
 	const compiled: CompiledFilter = 'scopeRootNorm' in options
 		? (options as CompiledFilter)
@@ -186,51 +220,67 @@ export function isFileIncluded(relativePath: string, options: FilterOptions | Co
 	}
 
 	// 2. Reserved output paths (previous export results) are never exported again
-	for (const normReserved of compiled.reservedPathsNorm) {
-		if (isReservedPathMatch(normPath, normReserved)) {
+	for (const matcher of compiled.reservedMatchers) {
+		if (matchesCompiledReserved(normPath, matcher)) {
 			return false;
 		}
 	}
 
 	// 3. Check excluded files (match against full path or just filename)
-	for (const normExcluded of compiled.excludedFilesNorm) {
-		if (lowerFileName === normExcluded ||
-			lowerNormPath === normExcluded ||
-			lowerNormPath.endsWith('/' + normExcluded)) {
+	if (compiled.excludedFilesSet.size > 0) {
+		const lowerFileName = fileName.toLowerCase();
+		const lowerNormPath = normPath.toLowerCase();
+		if (compiled.excludedFilesSet.has(lowerFileName) || compiled.excludedFilesSet.has(lowerNormPath)) {
 			return false;
 		}
-	}
-
-	// 4. Check hidden folders or system directories
-	for (const part of parts.slice(0, -1)) {
-		if (part.startsWith('.')) {
-			return false;
-		}
-	}
-
-	// 5. Check excluded folders (exact match or path contains folder)
-	for (const normExcluded of compiled.excludedFoldersNorm) {
-		// Full parent folder match
-		if (lowerParentFolder === normExcluded) {
-			return false;
-		}
-		// Subfolder of excluded folder
-		if (lowerParentFolder.startsWith(normExcluded + '/')) {
-			return false;
-		}
-		// Any folder segment match
-		for (const part of parts.slice(0, -1)) {
-			if (part.toLowerCase() === normExcluded) {
+		for (const suffix of compiled.excludedFileSuffixes) {
+			if (lowerNormPath.endsWith(suffix)) {
 				return false;
 			}
 		}
 	}
 
-	// 6. Check excluded prefixes on any folder part
-	for (const lowPrefix of compiled.excludedPrefixesNorm) {
-		for (const part of parts.slice(0, -1)) {
-			if (part.toLowerCase().startsWith(lowPrefix)) {
+	// 4-6. Check hidden folders, excluded folders, and excluded prefixes in one pass
+	const folderCount = parts.length - 1;
+	if (folderCount > 0) {
+		const hasExcludedFolders = compiled.excludedFoldersSet.size > 0;
+		const hasExcludedPrefixes = compiled.excludedPrefixesNorm.length > 0;
+		const lowerFolders: string[] | null = (hasExcludedFolders && compiled.excludedFolderPrefixes.length > 0)
+			? []
+			: null;
+
+		for (let i = 0; i < folderCount; i++) {
+			const part = parts[i] ?? '';
+			if (part.startsWith('.')) {
 				return false;
+			}
+			if (hasExcludedFolders || hasExcludedPrefixes) {
+				const lowerPart = part.toLowerCase();
+				if (hasExcludedFolders && compiled.excludedFoldersSet.has(lowerPart)) {
+					return false;
+				}
+				if (hasExcludedPrefixes) {
+					for (const lowPrefix of compiled.excludedPrefixesNorm) {
+						if (lowerPart.startsWith(lowPrefix)) {
+							return false;
+						}
+					}
+				}
+				if (lowerFolders) {
+					lowerFolders.push(lowerPart);
+				}
+			}
+		}
+
+		if (lowerFolders) {
+			const lowerParentFolder = lowerFolders.join('/');
+			if (compiled.excludedFoldersSet.has(lowerParentFolder)) {
+				return false;
+			}
+			for (const folderPrefix of compiled.excludedFolderPrefixes) {
+				if (lowerParentFolder.startsWith(folderPrefix)) {
+					return false;
+				}
 			}
 		}
 	}

@@ -136,7 +136,7 @@ function makeApp() {
 		adapter: makeAdapter(vaultDir),
 		getName: () => path.basename(vaultDir),
 		getFiles: () => [...files.values()],
-		getMarkdownFiles: () => [...files.values()],
+		getMarkdownFiles: () => [...files.values()].filter((f) => f.path.toLowerCase().endsWith('.md')),
 		getAllFolders: (includeRoot = false) => [...folders].filter((p) => includeRoot || p !== '').map((p) => ({ path: p })),
 		getAbstractFileByPath: (p: string) => files.get(p) ?? (folders.has(p) ? { path: p } : null),
 		read: async (file: TFile) => fs.readFileSync(path.join(vaultDir, file.path), 'utf8'),
@@ -355,5 +355,49 @@ describe('ObsidianVaultGateway', () => {
 		expect(gateway.revealInFileManager('Vault export.md')).toBe(false);
 		expect(warn).toHaveBeenCalled();
 		warn.mockRestore();
+	});
+
+	it('filters attachments out of getVaultFilesInfo and respects includeCanvas', () => {
+		write('Notes/Alpha.md', '# Alpha');
+		write('Boards/Map.canvas', '{"nodes":[]}');
+		write('Assets/pic.png', 'binary');
+		const app = makeApp();
+		const getFilesSpy = vi.spyOn(app.vault, 'getFiles');
+		const getMdSpy = vi.spyOn(app.vault, 'getMarkdownFiles');
+		const gateway = gatewayWith(app);
+
+		const mdOnly = gateway.getVaultFilesInfo(false);
+		expect(mdOnly.map((f) => f.path)).toEqual(['Notes/Alpha.md']);
+		expect(getMdSpy).toHaveBeenCalledTimes(1);
+		expect(getFilesSpy).not.toHaveBeenCalled();
+
+		const withCanvas = gateway.getVaultFilesInfo(true);
+		expect(withCanvas.map((f) => f.path).sort()).toEqual(['Boards/Map.canvas', 'Notes/Alpha.md']);
+		expect(getFilesSpy).toHaveBeenCalledTimes(1);
+	});
+
+	it('uses getMarkdownFiles in loadVaultFiles when includeCanvas is disabled and sorts deterministically', async () => {
+		write('b.md', '# B');
+		write('a.md', '# A');
+		write('board.canvas', '{"nodes":[]}');
+		write('image.png', 'png');
+		const app = makeApp();
+		const getFilesSpy = vi.spyOn(app.vault, 'getFiles');
+		const getMdSpy = vi.spyOn(app.vault, 'getMarkdownFiles');
+		const gateway = gatewayWith(app);
+
+		const files = await gateway.loadVaultFiles({ ...DEFAULT_SETTINGS, includeCanvas: false });
+		expect(files.map((f) => f.path)).toEqual(['a.md', 'b.md']);
+		expect(getMdSpy).toHaveBeenCalledTimes(1);
+		expect(getFilesSpy).not.toHaveBeenCalled();
+	});
+
+	it('writes root-level vault files without creating parent folders', async () => {
+		const app = makeApp();
+		const createFolderSpy = vi.spyOn(app.vault, 'createFolder');
+		const gateway = gatewayWith(app);
+		await gateway.writeFile('root-export.md', '# Root');
+		expect(fs.readFileSync(path.join(vaultDir, 'root-export.md'), 'utf8')).toBe('# Root');
+		expect(createFolderSpy).not.toHaveBeenCalled();
 	});
 });

@@ -15,6 +15,7 @@ export interface ChangelogVoiceBlock {
 export interface RawChangelogItem {
 	ver: string;
 	date: string;
+	title?: string;
 	bodyContent: string;
 }
 
@@ -49,6 +50,13 @@ export const CHANGELOG_CATEGORY_ICONS: Record<string, string> = {
 	Security: '🛡️',
 	Internal: '🔧',
 	Documentation: '📚',
+	'Ajout\u00e9': '✨',
+	'Am\u00e9lior\u00e9': '🚀',
+	'Modifi\u00e9': '⚡',
+	'Corrig\u00e9': '🐛',
+	'Supprim\u00e9': '🗑️',
+	'S\u00e9curit\u00e9': '🛡️',
+	Interne: '🔧',
 };
 
 export const CHANGELOG_CATEGORY_CLASSES: Record<string, string> = {
@@ -60,6 +68,13 @@ export const CHANGELOG_CATEGORY_CLASSES: Record<string, string> = {
 	Security: 've-cl-security',
 	Internal: 've-cl-internal',
 	Documentation: 've-cl-added',
+	'Ajout\u00e9': 've-cl-added',
+	'Am\u00e9lior\u00e9': 've-cl-improved',
+	'Modifi\u00e9': 've-cl-modified',
+	'Corrig\u00e9': 've-cl-fixed',
+	'Supprim\u00e9': 've-cl-removed',
+	'S\u00e9curit\u00e9': 've-cl-security',
+	Interne: 've-cl-internal',
 };
 
 export function escapeChangelogHtml(str: string): string {
@@ -153,6 +168,20 @@ export function renderChangelogMarkdown(text: string): string {
 	return src;
 }
 
+export function parseChangelogHeaderMeta(rawMeta: string): { date: string; title: string } {
+	const clean = String(rawMeta || '').trim();
+	if (!clean) return { date: '', title: '' };
+	const isoMatch = clean.match(/^(\d{4}-\d{2}-\d{2})(?:\s*[\u2014\u2013-]\s*(.+))?$/);
+	if (isoMatch) {
+		return { date: (isoMatch[1] ?? '').trim(), title: (isoMatch[2] ?? '').trim() };
+	}
+	const sepMatch = clean.match(/^(.+?)\s+[\u2014\u2013]\s+(.+)$/);
+	if (sepMatch) {
+		return { date: (sepMatch[1] ?? '').trim(), title: (sepMatch[2] ?? '').trim() };
+	}
+	return { date: clean, title: '' };
+}
+
 export function parseRawChangelogMarkdown(markdownText: string): {
 	introHtml: string;
 	rawItems: RawChangelogItem[];
@@ -164,7 +193,10 @@ export function parseRawChangelogMarkdown(markdownText: string): {
 
 	rawSections.forEach((sec, idx) => {
 		if (idx === 0) {
-			const cleanIntro = sec.replace(/^#\s+Changelog\s*/i, '').trim();
+			const cleanIntro = sec
+				.replace(/<!--[\s\S]*?-->/g, '')
+				.replace(/^#\s+Changelog\s*/im, '')
+				.trim();
 			if (cleanIntro) {
 				introHtml = '<div class="ve-cl-intro">' + renderChangelogMarkdown(cleanIntro) + '</div>';
 			}
@@ -175,23 +207,24 @@ export function parseRawChangelogMarkdown(markdownText: string): {
 		const headerLine = (firstLineEnd !== -1 ? sec.substring(0, firstLineEnd) : sec).trim();
 		const bodyContent = (firstLineEnd !== -1 ? sec.substring(firstLineEnd + 1) : '').trim();
 
-		const match = headerLine.match(/\[(.*?)\](?:\s*[-\u2014]\s*(.*))?/);
-		const ver = match && match[1] ? match[1] : headerLine;
-		const date = match && match[2]
-			? match[2]
+		const match = headerLine.match(/\[(.*?)\](?:\s*[-\u2014\u2013]\s*(.*))?/);
+		const ver = match && match[1] ? match[1].trim() : headerLine;
+		const meta = parseChangelogHeaderMeta(match && match[2] ? match[2] : '');
+		const date = meta.date
+			? meta.date
 			: ver.toLowerCase().includes('unreleased')
 				? 'Unreleased'
 				: 'History';
 
 		if (!bodyContent && ver.toLowerCase().includes('unreleased')) return;
-		rawItems.push({ ver, date, bodyContent });
+		rawItems.push(meta.title ? { ver, date, title: meta.title, bodyContent } : { ver, date, bodyContent });
 	});
 
 	return { introHtml, rawItems };
 }
 
 const VOICE_LABEL_PATTERN =
-	'(?:Plain(?:[ \\t]+(?:words?|terms?|text|language))?|Human(?:[ \\t]+words?)?|Technical(?:[ \\t]+(?:details?|notes?|specs?))?|Tech)';
+	'(?:Plain(?:[ \\t]+(?:words?|terms?|text|language))?|Humanis[\\u00e9e]d?|Human(?:[ \\t]+words?)?|Grand[ \\t]+public|Vulgarisation|Technical(?:[ \\t]+(?:details?|notes?|specs?))?|Techniques?|D[\\u00e9e]tails?[ \\t]+techniques?|Tech)';
 
 export function parseChangelogVoiceBlocks(catBody: string): ChangelogVoiceBlock[] {
 	if (!catBody) return [];
@@ -214,7 +247,7 @@ export function parseChangelogVoiceBlocks(catBody: string): ChangelogVoiceBlock[
 		const marker = (parts[i] ?? '').trim();
 		const content = (parts[i + 1] ?? '').trim();
 		if (!content) continue;
-		const isPlain = /Plain|Human/i.test(marker);
+		const isPlain = /Plain|Human|Grand|Vulgaris/i.test(marker);
 		const isTech = /Tech/i.test(marker);
 		const type: 'plain' | 'tech' | 'legacy' = isPlain ? 'plain' : isTech ? 'tech' : 'legacy';
 		blocks.push({ type, marker, content });
@@ -305,10 +338,15 @@ export function buildChangelogVersionCard(item: RawChangelogItem): string {
 	const labelVer = (isUnreleased ? '⚠️ ' : '🏷️ ') + escapeChangelogHtml(item.ver);
 	const formattedBody = formatChangelogBody(item.bodyContent);
 
+	const titleHtml = item.title
+		? '<span class="ve-cl-version-card__title">' + escapeChangelogHtml(item.title) + '</span>'
+		: '';
+
 	return (
 		'<div class="ve-cl-version-card">' +
 		'<div class="ve-cl-version-card__header">' +
 		'<span class="' + badgeClass + '">' + labelVer + '</span>' +
+		titleHtml +
 		'<span class="ve-cl-version-card__date">📅 ' + escapeChangelogHtml(item.date) + '</span>' +
 		'</div>' +
 		'<div class="ve-cl-body">' + formattedBody + '</div>' +
@@ -350,6 +388,11 @@ export function filterAndGroupChangelog(
 
 			const isCatActive =
 				options.activeCats.has(catName) ||
+				(catName === 'Ajout\u00e9' && options.activeCats.has('Added')) ||
+				((catName === 'Modifi\u00e9' || catName === 'Am\u00e9lior\u00e9') && (options.activeCats.has('Changed') || options.activeCats.has('Improved'))) ||
+				(catName === 'Corrig\u00e9' && options.activeCats.has('Fixed')) ||
+				(catName === 'Supprim\u00e9' && options.activeCats.has('Removed')) ||
+				(catName === 'S\u00e9curit\u00e9' && options.activeCats.has('Security')) ||
 				(hasAllDefaultCats && !(KNOWN_CHANGELOG_CATEGORIES as readonly string[]).includes(catName));
 			if (!isCatActive) return;
 
@@ -366,13 +409,14 @@ export function filterAndGroupChangelog(
 		const newBodyContent = (preamble ? preamble + '\n\n' : '') + catContent;
 
 		if (options.searchQuery) {
-			const fullText = (item.ver + ' ' + item.date + ' ' + newBodyContent).toLowerCase();
+			const fullText = (item.ver + ' ' + item.date + ' ' + (item.title ?? '') + ' ' + newBodyContent).toLowerCase();
 			if (!fullText.includes(options.searchQuery.toLowerCase())) continue;
 		}
 
 		processedItems.push({
 			ver: item.ver,
 			date: item.date,
+			...(item.title ? { title: item.title } : {}),
 			bodyContent: newBodyContent.trim(),
 		});
 	}

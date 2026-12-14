@@ -61,7 +61,7 @@ export function outputLeafName(value: string): string {
 	return parts[parts.length - 1] ?? '';
 }
 
-/** Normalizes a configured external folder to a joinable base (`C:/Exports`, `/home/you/Exports`). */
+/** Normalizes a configured external folder to a joinable base (`C:/Exports`, `/example/Exports`). */
 export function externalFolderBase(value: string): string {
 	const normalized = normalizePortablePath(value);
 	if (/^[a-z]:\/?$/i.test(normalized)) return normalized.replace(/\/?$/, '/');

@@ -66,6 +66,10 @@ describe('settings persistence (VE-017)', () => {
 		['Split Files Destination Folder', 'splitOutputFolder'], ['HTML Footer Attribution', 'htmlFooterText'],
 		['Custom HTML CSS', 'customCss'], ['Yield Every N Notes', 'yieldEvery'],
 		['Max Words per File (NotebookLM chunking)', 'maxWordsPerFile'],
+		['NotebookLM Sync Script Path', 'notebooklmSyncScriptPath'],
+		['NotebookLM Notebook ID', 'notebooklmNotebookId'],
+		['NotebookLM Profile', 'notebooklmProfile'],
+		['Run Command After Export', 'postExportCommand'],
 	] as const)('coalesces ten changes to %s while updating live settings immediately', async (label, key) => {
 		const { plugin, tab, writes, saveSettings } = fixture();
 		for (let i = 1; i <= 10; i++) type(tab, label, '1234567890'.slice(0, i));
@@ -248,5 +252,38 @@ describe('settings persistence (VE-017)', () => {
 		expect(tab.containerEl.querySelector('.ve-cl-content')?.textContent).toContain('🏷️ 9.9.9');
 		obsidianMock.__state.requestUrlResponse = null;
 	});
+
+	it('toggles folder exclusions from the interactive selector and excludes common noise in one click', async () => {
+		const settings = structuredClone(DEFAULT_SETTINGS);
+		const saveSettings = vi.fn(async () => {});
+		const customGateway = {
+			getAllFolders: () => ['Projects', 'Notes', 'Notes/Sub'],
+			getAllFiles: () => ['Projects/A.md', 'Notes/B.md'],
+			getAllFrontmatterKeys: () => [],
+			getVaultFilesInfo: () => [{ path: 'Projects/A.md', size: 10 }, { path: 'Notes/B.md', size: 10 }],
+			getVaultBasePath: () => null,
+		};
+		const plugin = { settings, gateway: customGateway, saveSettings };
+		const tab = new VaultExporterSettingsTab({} as never, plugin as never);
+		tabs.push(tab);
+		tab.display();
+
+		const checkboxes = Array.from(tab.containerEl.querySelectorAll<HTMLInputElement>('.ve-picker__item input[type="checkbox"]'));
+		expect(checkboxes.length).toBe(3);
+		// Uncheck first folder ('Notes')
+		checkboxes[0]!.checked = false;
+		checkboxes[0]!.dispatchEvent(new Event('change', { bubbles: true }));
+		await Promise.resolve();
+		expect(settings.excludedFolders).toContain('Notes');
+
+		// Click "Exclude common noise"
+		const noiseBtn = tab.containerEl.querySelector<HTMLButtonElement>('.ve-picker__action');
+		expect(noiseBtn).toBeTruthy();
+		noiseBtn?.click();
+		await Promise.resolve();
+		expect(settings.excludedFolders).toContain('vendor');
+		expect(settings.excludedFolders).toContain('archives');
+	});
 });
+
 

@@ -12,6 +12,7 @@ import * as fs from 'fs';
 import * as path from 'path';
 
 const READ_CONCURRENCY = 8;
+const PATH_COLLATOR = new Intl.Collator();
 
 function normalizeVaultTarget(targetPath: string): string {
 	const raw = targetPath.replace(/\\/g, '/');
@@ -49,7 +50,10 @@ export class ObsidianVaultGateway implements ExportGateway {
 			onlyPath: settings.onlyFile,
 		});
 
-		const candidates = this.app.vault.getFiles().filter((file) => {
+		const sourceFiles = settings.includeCanvas
+			? this.app.vault.getFiles()
+			: this.app.vault.getMarkdownFiles();
+		const candidates = sourceFiles.filter((file) => {
 			if (!isFileIncluded(file.path, compiled)) {
 				return false;
 			}
@@ -92,7 +96,7 @@ export class ObsidianVaultGateway implements ExportGateway {
 		}
 
 		// Sort by path for determinism
-		result.sort((a, b) => a.path.localeCompare(b.path));
+		result.sort((a, b) => PATH_COLLATOR.compare(a.path, b.path));
 		return result;
 	}
 
@@ -152,9 +156,20 @@ export class ObsidianVaultGateway implements ExportGateway {
 
 	/**
 	 * Light-weight file listing for stats/preview UIs (no content read).
+	 * Filters out non-exportable attachments before allocating metadata objects.
 	 */
-	getVaultFilesInfo(): { path: string; size: number }[] {
-		return this.app.vault.getFiles().map((f) => ({ path: f.path, size: f.stat.size }));
+	getVaultFilesInfo(includeCanvas = true): { path: string; size: number }[] {
+		if (!includeCanvas) {
+			return this.app.vault.getMarkdownFiles().map((f) => ({ path: f.path, size: f.stat.size }));
+		}
+		const info: { path: string; size: number }[] = [];
+		for (const f of this.app.vault.getFiles()) {
+			const lower = f.path.toLowerCase();
+			if (lower.endsWith('.md') || lower.endsWith('.canvas')) {
+				info.push({ path: f.path, size: f.stat.size });
+			}
+		}
+		return info;
 	}
 
 	/**
@@ -216,8 +231,9 @@ export class ObsidianVaultGateway implements ExportGateway {
 
 	/** Ensures the parent folder exists (vault-only paths), then runs the write. */
 	private async writeInVault(norm: string, write: () => Promise<void>): Promise<void> {
-		const parentDir = norm.split('/').slice(0, -1).join('/');
-		if (parentDir) {
+		const lastSlash = norm.lastIndexOf('/');
+		if (lastSlash > 0) {
+			const parentDir = norm.slice(0, lastSlash);
 			const parent = this.app.vault.getAbstractFileByPath(parentDir);
 			if (parent instanceof TFile) throw new Error('Output parent is a file: ' + parentDir);
 			if (!parent) await this.app.vault.createFolder(parentDir);
@@ -262,6 +278,68 @@ export class ObsidianVaultGateway implements ExportGateway {
 	runPostExportCommand(command: string): boolean {
 		if (Platform.isMobile || !command.trim()) return false;
 		return runDetachedCommand(command, this.getVaultBasePath() ?? undefined);
+	}
+
+	/**
+	 * Removes stale exported files inside `directory` that are not in `keptPaths`
+	 * and whose lowercase extension is in `allowedExtensions`.
+	 * Never deletes directories or files outside `directory`.
+	 */
+	async cleanStaleOutputs(
+		directory: string,
+		keptPaths: readonly string[],
+		allowedExtensions: readonly string[]
+	): Promise<string[]> {
+		const trimmed = directory.trim();
+		if (!trimmed) return [];
+		const allowed = new Set(allowedExtensions.map((ext) => ext.toLowerCase()));
+		if (allowed.size === 0) return [];
+		const deleted: string[] = [];
+
+		if (path.isAbsolute(trimmed)) {
+			const kept = new Set(keptPaths.map((p) => path.resolve(p).toLowerCase()));
+			let entries: fs.Dirent[];
+			try {
+				entries = await fs.promises.readdir(trimmed, { withFileTypes: true });
+			} catch {
+				return [];
+			}
+			for (const entry of entries) {
+				if (!entry.isFile()) continue;
+				const ext = path.extname(entry.name).toLowerCase();
+				if (!allowed.has(ext)) continue;
+				const full = path.join(trimmed, entry.name);
+				if (kept.has(path.resolve(full).toLowerCase())) continue;
+				try {
+					await fs.promises.unlink(full);
+					deleted.push(full);
+				} catch (err: unknown) {
+					console.warn('[vault-exporter] Could not remove stale output ' + full + ':', err);
+				}
+			}
+			return deleted;
+		}
+
+		const normDir = normalizeVaultTarget(trimmed);
+		const prefix = normDir + '/';
+		const kept = new Set(keptPaths.map((p) => normalizePath(p.replace(/\\/g, '/')).toLowerCase()));
+		for (const file of this.app.vault.getFiles()) {
+			const normFile = normalizePath(file.path);
+			if (!normFile.startsWith(prefix)) continue;
+			const rest = normFile.slice(prefix.length);
+			if (rest.includes('/')) continue; // direct files only
+			const dot = rest.lastIndexOf('.');
+			const ext = dot >= 0 ? rest.slice(dot).toLowerCase() : '';
+			if (!allowed.has(ext)) continue;
+			if (kept.has(normFile.toLowerCase())) continue;
+			try {
+				await this.app.vault.delete(file);
+				deleted.push(normFile);
+			} catch (err: unknown) {
+				console.warn('[vault-exporter] Could not remove stale output ' + normFile + ':', err);
+			}
+		}
+		return deleted;
 	}
 
 	/** Opens a folder in the OS file manager (desktop only); false otherwise. */

@@ -156,6 +156,37 @@ describe('filter', () => {
 			expect(isFileIncluded('Vault export.md', compiled)).toBe(false);
 			expect(isFileIncluded('Other/Doc.md', compiled)).toBe(false);
 		});
+		it('matches multi-segment exclusions and pre-compiled reserved chunk patterns identically', () => {
+			const filterOpts = {
+				scopeRoot: '',
+				excludedFolders: ['Projects/Archive', 'Secret'],
+				excludedFiles: ['Notes/private.md', 'README.md'],
+				excludedPrefixes: ['_tmp'],
+				includeCanvas: true,
+				reservedPaths: ['Out/Export.md', 'Out/Split'],
+			};
+			const compiled = compileFilter(filterOpts);
+			const cases: [string, boolean][] = [
+				['Projects/Archive/doc.md', false],
+				['Projects/Archive/Sub/doc.md', false],
+				['Projects/Active/doc.md', true],
+				['Team/Secret/doc.md', false],
+				['Notes/private.md', false],
+				['Sub/Notes/private.md', false],
+				['Docs/README.md', false],
+				['_tmp-dir/doc.md', false],
+				['Out/Export.md', false],
+				['Out/Export - Part 2.md', false],
+				['Out/export - part 3.md', false],
+				['OUT/export - part 3.md', true],
+				['Out/Split/Group.md', false],
+				['Board.canvas', true],
+			];
+			for (const [filePath, expected] of cases) {
+				expect(isFileIncluded(filePath, compiled)).toBe(expected);
+				expect(isFileIncluded(filePath, filterOpts)).toBe(expected);
+			}
+		});
 	});
 
 	it('matches normalized tags and their nested subtags without prefix collisions', () => {
@@ -1431,6 +1462,13 @@ describe('settings', () => {
 		expect(merged.useExternalOutputFolder).toBe(false);
 		expect(merged.externalOutputFolder).toBe('');
 	});
+
+	it('clones default lastSelectedTargets so mutating merged settings never alters DEFAULT_SETTINGS', () => {
+		const merged = mergeSettings({});
+		merged.lastSelectedTargets.push('zip');
+		expect(DEFAULT_SETTINGS.lastSelectedTargets).toEqual(['all']);
+		expect(mergeSettings(undefined).lastSelectedTargets).toEqual(['all']);
+	});
 });
 
 describe('output target (external folder)', () => {
@@ -1440,7 +1478,7 @@ describe('output target (external folder)', () => {
 		expect(isAbsoluteOutputPath('C:\\Exports')).toBe(true);
 		expect(isAbsoluteOutputPath('c:/Exports')).toBe(true);
 		expect(isAbsoluteOutputPath('\\\\server\\share\\out')).toBe(true);
-		expect(isAbsoluteOutputPath('/home/user/Exports')).toBe(true);
+		expect(isAbsoluteOutputPath('/example/Exports')).toBe(true);
 		expect(isAbsoluteOutputPath('Out/notes.md')).toBe(false);
 		expect(isAbsoluteOutputPath('')).toBe(false);
 	});
@@ -1456,7 +1494,7 @@ describe('output target (external folder)', () => {
 		expect(resolveOutputPath(enabled, 'Vault export.md')).toBe('C:/Exports/Vault export.md');
 		expect(resolveOutputPath(enabled, 'Out\\nested\\notes.md')).toBe('C:/Exports/Out/nested/notes.md');
 		expect(resolveOutputPath(enabled, 'D:/work/split')).toBe('C:/Exports/split');
-		expect(resolveOutputPath(enabled, '/home/you/out.html')).toBe('C:/Exports/out.html');
+		expect(resolveOutputPath(enabled, '/example/out.html')).toBe('C:/Exports/out.html');
 		expect(resolveOutputPath(enabled, 'Out/../notes.md')).toBe('C:/Exports/notes.md');
 	});
 
@@ -1471,14 +1509,14 @@ describe('output target (external folder)', () => {
 		const resolved = resolveOutputSettings({
 			...DEFAULT_SETTINGS,
 			useExternalOutputFolder: true,
-			externalOutputFolder: '/home/you/Exports',
+			externalOutputFolder: '/example/Exports',
 		});
 		expect(resolved).not.toBe(DEFAULT_SETTINGS);
-		expect(resolved.notebooklmOutputPath).toBe('/home/you/Exports/Vault export - NotebookLM.txt');
-		expect(resolved.htmlOutputPath).toBe('/home/you/Exports/Vault export.html');
-		expect(resolved.markdownOutputPath).toBe('/home/you/Exports/Vault export.md');
-		expect(resolved.zipOutputPath).toBe('/home/you/Exports/Vault export.zip');
-		expect(resolved.splitOutputFolder).toBe('/home/you/Exports/Vault export - split');
+		expect(resolved.notebooklmOutputPath).toBe('/example/Exports/Vault export - NotebookLM.txt');
+		expect(resolved.htmlOutputPath).toBe('/example/Exports/Vault export.html');
+		expect(resolved.markdownOutputPath).toBe('/example/Exports/Vault export.md');
+		expect(resolved.zipOutputPath).toBe('/example/Exports/Vault export.zip');
+		expect(resolved.splitOutputFolder).toBe('/example/Exports/Vault export - split');
 	});
 
 	it('routes a blank split destination to the external folder root', () => {
@@ -1498,8 +1536,8 @@ describe('output target (external folder)', () => {
 	it('normalizes folder bases and leaf names for portable paths', () => {
 		expect(externalFolderBase('C:\\Exports\\')).toBe('C:/Exports');
 		expect(externalFolderBase('C:\\')).toBe('C:/');
-		expect(externalFolderBase('/home/you/Exports/')).toBe('/home/you/Exports');
-		expect(outputLeafName('C:\\Users\\me\\Exports\\')).toBe('Exports');
+		expect(externalFolderBase('/example/Exports/')).toBe('/example/Exports');
+		expect(outputLeafName('C:\\Exports\\')).toBe('Exports');
 		expect(canonicalOutputPath('C:\\Exports\\A\\..\\B.md')).toBe('c:/exports/b.md');
 		expect(canonicalOutputPath('Out/Notes.md')).toBe('Out/Notes.md');
 	});
@@ -1507,10 +1545,10 @@ describe('output target (external folder)', () => {
 	it('maps absolute outputs inside the vault back to vault-relative paths', () => {
 		expect(vaultRelativeOutputPath('C:\\Vault\\Out\\notes.md', 'C:\\Vault')).toBe('Out/notes.md');
 		expect(vaultRelativeOutputPath('c:/vault/notes.md', 'C:/Vault/')).toBe('notes.md');
-		expect(vaultRelativeOutputPath('/home/you/vault/out.md', '/home/you/vault')).toBe('out.md');
+		expect(vaultRelativeOutputPath('/example/vault/out.md', '/example/vault')).toBe('out.md');
 		expect(vaultRelativeOutputPath('C:\\Other\\notes.md', 'C:\\Vault')).toBeNull();
 		expect(vaultRelativeOutputPath('C:\\Vault', 'C:\\Vault')).toBeNull();
-		expect(vaultRelativeOutputPath('/home/you/vault/out.md', '')).toBeNull();
+		expect(vaultRelativeOutputPath('/example/vault/out.md', '')).toBeNull();
 	});
 
 	it('protects external outputs that are written back inside the vault', () => {
@@ -1808,4 +1846,85 @@ describe('changelog parser & filter engine', () => {
 		expect(html).not.toContain('<script>');
 	});
 });
+
+import {
+	buildNotebooklmSyncCommand,
+	notebooklmSyncStatus,
+	resolveNotebooklmSyncFolder,
+} from '../src/core/notebooklmSync';
+
+describe('NotebookLM sync helpers', () => {
+	it('builds a structured notebooklm-py sync command with optional profile, mirror, dryRun and force flags', () => {
+		const cfg = {
+			...DEFAULT_SETTINGS,
+			notebooklmSyncEnabled: true,
+			notebooklmSyncMode: 'script' as const,
+			notebooklmSyncScriptPath: '/tools/notebooklm-sync.py',
+			notebooklmNotebookId: '00000000-0000-4000-8000-000000000001',
+			notebooklmProfile: 'work',
+			notebooklmMirrorDelete: true,
+		};
+		const cmd = buildNotebooklmSyncCommand(cfg, '/exports/my-vault', {
+			dryRun: true,
+			force: true,
+		});
+		expect(cmd).toContain('python "/tools/notebooklm-sync.py"');
+		expect(cmd).toContain('--folder "/exports/my-vault"');
+		expect(cmd).toContain('--notebook "00000000-0000-4000-8000-000000000001"');
+		expect(cmd).toContain('--profile "work"');
+		expect(cmd).toContain('--mirror');
+		expect(cmd).toContain('--dry-run');
+		expect(cmd).toContain('--force');
+	});
+
+	it('falls back to postExportCommand in custom command mode and reports readiness accurately', () => {
+		const off = notebooklmSyncStatus(DEFAULT_SETTINGS, 'C:/Exports');
+		expect(off.ready).toBe(false);
+		expect(off.label).toBe('NotebookLM: Off');
+
+		const custom = {
+			...DEFAULT_SETTINGS,
+			notebooklmSyncEnabled: true,
+			notebooklmSyncMode: 'command' as const,
+			postExportCommand: 'python sync.py',
+		};
+		expect(buildNotebooklmSyncCommand(custom, 'C:/Exports')).toBe('python sync.py');
+		expect(notebooklmSyncStatus(custom, 'C:/Exports').ready).toBe(true);
+	});
+
+	it('resolves the sync folder from externalOutputFolder or splitOutputFolder', () => {
+		expect(
+			resolveNotebooklmSyncFolder(
+				{ ...DEFAULT_SETTINGS, useExternalOutputFolder: true, externalOutputFolder: 'C:/Drive/Exports' },
+				'D:/Vault'
+			)
+		).toBe('C:/Drive/Exports');
+		expect(
+			resolveNotebooklmSyncFolder(
+				{ ...DEFAULT_SETTINGS, useExternalOutputFolder: false, splitOutputFolder: 'Exports/split' },
+				'D:/Vault'
+			)
+		).toBe('D:/Vault/Exports/split');
+	});
+
+	it('merges and validates NotebookLM sync and stale cleanup settings safely', () => {
+		const merged = mergeSettings({
+			cleanStaleExports: true,
+			notebooklmSyncEnabled: true,
+			notebooklmSyncMode: 'command',
+			notebooklmNotebookId: '  abc-123  ',
+			notebooklmProfile: ' personal ',
+			notebooklmSyncScriptPath: ' /tools/sync.py ',
+			notebooklmMirrorDelete: false,
+		});
+		expect(merged.cleanStaleExports).toBe(true);
+		expect(merged.notebooklmSyncEnabled).toBe(true);
+		expect(merged.notebooklmSyncMode).toBe('command');
+		expect(merged.notebooklmNotebookId).toBe('abc-123');
+		expect(merged.notebooklmProfile).toBe('personal');
+		expect(merged.notebooklmSyncScriptPath).toBe('/tools/sync.py');
+		expect(merged.notebooklmMirrorDelete).toBe(false);
+	});
+});
+
 

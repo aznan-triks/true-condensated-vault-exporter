@@ -54,6 +54,7 @@ export type SplitPresetId =
 	| 'folder-tree'
 	| 'markdown-mirror';
 export type RememberedExportTarget = 'all' | 'notebooklm' | 'html' | 'markdown' | 'split' | 'zip';
+export type NotebooklmSyncMode = 'script' | 'command';
 /** Supported successful-panel auto-close delays in seconds; zero keeps it open. */
 export const PROGRESS_PANEL_AUTO_CLOSE_OPTIONS = [0, 5, 8, 15, 30, 60] as const;
 
@@ -74,6 +75,20 @@ export interface ExporterSettings {
 	autoRevealOutput: boolean;
 	/** Shell command started (detached, in the vault folder) after a successful export; empty disables it */
 	postExportCommand: string;
+	/** Remove stale previously-exported files from the export output folder after a successful export */
+	cleanStaleExports: boolean;
+	/** Enable automatic NotebookLM sync after export */
+	notebooklmSyncEnabled: boolean;
+	/** How NotebookLM sync is invoked: structured python script (notebooklm-py) or custom command */
+	notebooklmSyncMode: NotebooklmSyncMode;
+	/** Target NotebookLM notebook UUID */
+	notebooklmNotebookId: string;
+	/** notebooklm-py profile name (optional) */
+	notebooklmProfile: string;
+	/** Absolute path to the NotebookLM folder sync script */
+	notebooklmSyncScriptPath: string;
+	/** Pass --mirror so sources removed/excluded locally are also purged from NotebookLM */
+	notebooklmMirrorDelete: boolean;
 	/** Folder from which relative scanning occurs, empty string means vault root */
 	scopeRoot: string;
 	/** Folders to strictly exclude (exact relative paths or prefix match) */
@@ -161,6 +176,13 @@ export const DEFAULT_SETTINGS: ExporterSettings = {
 	progressPanelAutoCloseSeconds: 8,
 	autoRevealOutput: false,
 	postExportCommand: '',
+	cleanStaleExports: false,
+	notebooklmSyncEnabled: false,
+	notebooklmSyncMode: 'script',
+	notebooklmNotebookId: '',
+	notebooklmProfile: '',
+	notebooklmSyncScriptPath: '',
+	notebooklmMirrorDelete: true,
 	scopeRoot: '',
 	excludedFolders: ['.obsidian', '.trash', '.git'],
 	excludedFiles: [],
@@ -202,6 +224,9 @@ const STRING_SETTING_KEYS = [
 	'documentTitle',
 	'externalOutputFolder',
 	'postExportCommand',
+	'notebooklmNotebookId',
+	'notebooklmProfile',
+	'notebooklmSyncScriptPath',
 	'scopeRoot',
 	'scopeTag',
 	'notebooklmOutputPath',
@@ -218,12 +243,20 @@ const STRING_SETTING_KEYS = [
 ] as const satisfies readonly (keyof ExporterSettings)[];
 
 const ARRAY_SETTING_KEYS = ['excludedFolders', 'excludedFiles', 'excludedPrefixes', 'ignoredProperties', 'splitSubfolders'] as const;
+const BOOLEAN_SETTING_KEYS = [
+	'rememberTargetSelection', 'useExternalOutputFolder', 'autoRevealOutput', 'cleanStaleExports',
+	'notebooklmSyncEnabled', 'notebooklmMirrorDelete', 'stripFrontmatter', 'renderDataview', 'includeCanvas',
+	'htmlShowToc', 'htmlShowSearch', 'htmlShowPaths', 'htmlShowMetadata', 'htmlShowFooter',
+] as const;
 const REMEMBERED_EXPORT_TARGETS: readonly RememberedExportTarget[] = ['all', 'notebooklm', 'html', 'markdown', 'split', 'zip'];
+const REMEMBERED_EXPORT_TARGETS_SET: ReadonlySet<string> = new Set(REMEMBERED_EXPORT_TARGETS);
+const PROGRESS_PANEL_AUTO_CLOSE_SET: ReadonlySet<number> = new Set(PROGRESS_PANEL_AUTO_CLOSE_OPTIONS);
 
 /** Validates saved data and drops unknown or malformed settings. */
 export function mergeSettings(loaded: unknown): ExporterSettings {
 	const result: ExporterSettings = {
 		...DEFAULT_SETTINGS,
+		lastSelectedTargets: [...DEFAULT_SETTINGS.lastSelectedTargets],
 		excludedFolders: [...DEFAULT_SETTINGS.excludedFolders],
 		excludedFiles: [...DEFAULT_SETTINGS.excludedFiles],
 		excludedPrefixes: [...DEFAULT_SETTINGS.excludedPrefixes],
@@ -236,8 +269,9 @@ export function mergeSettings(loaded: unknown): ExporterSettings {
 
 	const source = loaded as Record<string, unknown>;
 	for (const key of STRING_SETTING_KEYS) {
-		if (typeof source[key] === 'string') {
-			Object.assign(result, { [key]: source[key] });
+		const value = source[key];
+		if (typeof value === 'string') {
+			result[key] = value;
 		}
 	}
 	for (const key of ARRAY_SETTING_KEYS) {
@@ -253,13 +287,16 @@ export function mergeSettings(loaded: unknown): ExporterSettings {
 	result.htmlFooterText = result.htmlFooterText.slice(0, 200);
 	result.externalOutputFolder = result.externalOutputFolder.trim().slice(0, 400);
 	result.postExportCommand = result.postExportCommand.trim().slice(0, 1000);
+	result.notebooklmNotebookId = result.notebooklmNotebookId.trim().slice(0, 200);
+	result.notebooklmProfile = result.notebooklmProfile.trim().slice(0, 120);
+	result.notebooklmSyncScriptPath = result.notebooklmSyncScriptPath.trim().slice(0, 400);
+	if (source.notebooklmSyncMode === 'script' || source.notebooklmSyncMode === 'command') {
+		result.notebooklmSyncMode = source.notebooklmSyncMode;
+	}
 	result.outputExtension = normalizeExtension(result.outputExtension);
 	result.splitFileExtension = normalizeExtension(result.splitFileExtension);
 
-	for (const key of [
-		'rememberTargetSelection', 'useExternalOutputFolder', 'autoRevealOutput', 'stripFrontmatter', 'renderDataview', 'includeCanvas', 'htmlShowToc', 'htmlShowSearch',
-		'htmlShowPaths', 'htmlShowMetadata', 'htmlShowFooter',
-	] as const) {
+	for (const key of BOOLEAN_SETTING_KEYS) {
 		if (typeof source[key] === 'boolean') {
 			result[key] = source[key];
 		}
@@ -267,13 +304,13 @@ export function mergeSettings(loaded: unknown): ExporterSettings {
 	if (Array.isArray(source.lastSelectedTargets)) {
 		const targets = [...new Set(source.lastSelectedTargets.filter(
 			(target): target is RememberedExportTarget =>
-				typeof target === 'string' && REMEMBERED_EXPORT_TARGETS.includes(target as RememberedExportTarget)
+				typeof target === 'string' && REMEMBERED_EXPORT_TARGETS_SET.has(target)
 		))];
 		result.lastSelectedTargets = targets.includes('all') ? ['all'] : targets.length > 0 ? targets : ['all'];
 	}
 	if (
 		typeof source.progressPanelAutoCloseSeconds === 'number' &&
-		PROGRESS_PANEL_AUTO_CLOSE_OPTIONS.some((seconds) => seconds === source.progressPanelAutoCloseSeconds)
+		PROGRESS_PANEL_AUTO_CLOSE_SET.has(source.progressPanelAutoCloseSeconds)
 	) {
 		result.progressPanelAutoCloseSeconds = source.progressPanelAutoCloseSeconds;
 	}
@@ -367,7 +404,12 @@ export interface ExportGateway {
 	/** Writes binary data (e.g. a ZIP archive) to a vault-relative or absolute path. */
 	writeBinary(targetPath: string, data: Uint8Array): Promise<void>;
 	/** Light-weight listing (path + size, no content read) for stats/preview UIs. */
-	getVaultFilesInfo?(): { path: string; size: number }[];
+	getVaultFilesInfo?(includeCanvas?: boolean): { path: string; size: number }[];
 	/** OS path for a vault-relative or absolute output, when revealable on this platform. */
 	revealOutput?(targetPath: string): string | null;
+	/**
+	 * Deletes stale previously-exported files inside `directory` that are not in
+	 * `keptPaths` and whose extension is in `allowedExtensions`. Returns deleted paths.
+	 */
+	cleanStaleOutputs?(directory: string, keptPaths: readonly string[], allowedExtensions: readonly string[]): Promise<string[]>;
 }

@@ -171,8 +171,8 @@ describe('zip writer', () => {
 	it('maps absolute output paths to portable entry names', () => {
 		expect(zipEntryName('Vault export.md')).toBe('Vault export.md');
 		expect(zipEntryName('out\\nested\\file.txt')).toBe('out/nested/file.txt');
-		expect(zipEntryName('C:/Users/Example/Exports/01_World.txt')).toBe('Exports/01_World.txt');
-			expect(zipEntryName('/home/user/exports/Vault export.zip')).toBe('exports/Vault export.zip');
+		expect(zipEntryName('C:/Example/Exports/01_World.txt')).toBe('Exports/01_World.txt');
+			expect(zipEntryName('/example/exports/Vault export.zip')).toBe('exports/Vault export.zip');
 		expect(() => zipEntryName('../outside.txt')).toThrow('escape the archive root');
 		expect(() => buildZip([{ name: '../outside.txt', data: new TextEncoder().encode('unsafe') }])).toThrow('Unsafe ZIP entry path');
 	});
@@ -1131,5 +1131,68 @@ describe('custom extensions in split & full export pipeline', () => {
 			expect(rawZip.includes(Buffer.from('games - Part 2.md'))).toBe(true);
 		});
 	});
+
+	describe('stale output cleanup', () => {
+		it('invokes cleanStaleOutputs on the external/split folder when cleanStaleExports is enabled', async () => {
+			const cleanedCalls: Array<{ dir: string; kept: readonly string[]; exts: readonly string[] }> = [];
+			const gateway: ExportGateway = {
+				getVaultBasePath: () => 'D:/Vault',
+				loadVaultFiles: async () => [{ path: 'Projects/Alpha.md', name: 'Alpha.md', content: '# Alpha' }],
+				writeFile: async () => {},
+				writeBinary: async () => {},
+				cleanStaleOutputs: async (dir, kept, exts) => {
+					cleanedCalls.push({ dir, kept, exts });
+					return [dir + '/old-noise.md'];
+				},
+			};
+
+			const result = await runExports(
+				gateway,
+				{
+					...DEFAULT_SETTINGS,
+					useExternalOutputFolder: true,
+					externalOutputFolder: 'C:/Drive/Exports',
+					splitOutputFolder: '',
+					cleanStaleExports: true,
+				},
+				['split'],
+				() => {}
+			);
+
+			expect(cleanedCalls).toHaveLength(1);
+			expect(cleanedCalls[0]?.dir).toBe('C:/Drive/Exports');
+			expect(result.cleanedFiles).toEqual(['C:/Drive/Exports/old-noise.md']);
+		});
+
+		it('never cleans the vault root directory even when cleanStaleExports is enabled', async () => {
+			let called = false;
+			const gateway: ExportGateway = {
+				getVaultBasePath: () => 'D:/Vault',
+				loadVaultFiles: async () => [{ path: 'Alpha.md', name: 'Alpha.md', content: '# Alpha' }],
+				writeFile: async () => {},
+				writeBinary: async () => {},
+				cleanStaleOutputs: async () => {
+					called = true;
+					return [];
+				},
+			};
+
+			await runExports(
+				gateway,
+				{
+					...DEFAULT_SETTINGS,
+					useExternalOutputFolder: true,
+					externalOutputFolder: 'D:/Vault',
+					splitOutputFolder: '',
+					cleanStaleExports: true,
+				},
+				['split'],
+				() => {}
+			);
+
+			expect(called).toBe(false);
+		});
+	});
 });
+
 

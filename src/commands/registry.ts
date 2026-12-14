@@ -5,6 +5,7 @@
 
 import { App, Notice } from 'obsidian';
 import { ExporterSettings } from '../core/types';
+import { buildNotebooklmSyncCommand, resolveNotebooklmSyncFolder } from '../core/notebooklmSync';
 import { ObsidianVaultGateway } from '../obsidian/vaultGateway';
 import { runExports, ExportTarget, ExportCancelledError, ExportFailedError, ExportResult } from '../features/exportOrchestrator';
 import { ExportHistoryEntry, pushHistory, formatBytes, formatDuration } from '../features/exportHistory';
@@ -129,17 +130,24 @@ export async function executeTargets(ctx: UiContext, targets: ExportTarget[], op
 			revealFailed = !revealed;
 		}
 		let commandFailed = false;
-		if (effectiveSettings.postExportCommand.trim()) {
-			const started = ctx.gateway.runPostExportCommand(effectiveSettings.postExportCommand);
-			panel.log(started ? 'Post-export command started.' : 'Could not start the post-export command.', !started);
+		const syncFolder = resolveNotebooklmSyncFolder(effectiveSettings, ctx.gateway.getVaultBasePath());
+		const syncCommand = effectiveSettings.notebooklmSyncEnabled
+			? buildNotebooklmSyncCommand(effectiveSettings, syncFolder)
+			: effectiveSettings.postExportCommand.trim();
+		if (syncCommand) {
+			const started = ctx.gateway.runPostExportCommand(syncCommand);
+			const cmdLabel = effectiveSettings.notebooklmSyncEnabled ? 'NotebookLM sync' : 'Post-export command';
+			panel.log(started ? cmdLabel + ' started.' : 'Could not start ' + cmdLabel.toLowerCase() + '.', !started);
 			commandFailed = !started;
 		}
+		const cleanedCount = result.cleanedFiles?.length ?? 0;
 		const summary = result.written.length + ' files · ' + formatBytes(result.totalBytes)
+			+ (cleanedCount > 0 ? ' · ' + cleanedCount + ' stale cleaned' : '')
 			+ (result.skippedFiles.length > 0 ? ' · ' + result.skippedFiles.length + ' skipped' : '')
 			+ ' · ' + formatDuration(result.durationMs);
 		new Notice('✓ ' + label + ' finished (' + summary + ').'
 			+ (revealFailed ? ' The output folder could not be opened automatically.' : '')
-			+ (commandFailed ? ' The post-export command could not be started.' : ''));
+			+ (commandFailed ? ' The post-export sync command could not be started.' : ''));
 	} catch (err: unknown) {
 		if (err instanceof ExportCancelledError) {
 			outcome = 'cancelled';

@@ -56,7 +56,7 @@ export class ExporterSidebarView extends ItemView {
 	override async onOpen(): Promise<void> {
 		this.isViewOpen = true;
 		this.syncTargetSelection(true);
-		await this.computeStats();
+		this.computeStats();
 		this.render();
 	}
 
@@ -68,7 +68,7 @@ export class ExporterSidebarView extends ItemView {
 	async refresh(): Promise<void> {
 		if (!this.isViewOpen) return;
 		this.syncTargetSelection();
-		await this.computeStats();
+		this.computeStats();
 		this.render();
 	}
 
@@ -97,10 +97,10 @@ export class ExporterSidebarView extends ItemView {
 		}
 	}
 
-	private async computeStats(): Promise<void> {
+	private computeStats(): void {
 		const ctx = this.getContext();
 		try {
-			const info = ctx.gateway.getVaultFilesInfo?.();
+			const info = ctx.gateway.getVaultFilesInfo?.(ctx.settings.includeCanvas);
 			if (!info) {
 				this.stats = null;
 				return;
@@ -142,6 +142,7 @@ export class ExporterSidebarView extends ItemView {
 	}
 
 	render(): void {
+		if (!this.isViewOpen) return;
 		const container = this.containerEl.children[1] as HTMLElement;
 		container.empty();
 		container.addClass('ve-sidebar');
@@ -185,17 +186,16 @@ export class ExporterSidebarView extends ItemView {
 
 		let selectionSummaryEl: HTMLElement | null = null;
 		let runBtn: HTMLButtonElement | null = null;
+		const targetRows = new Map<ExportTarget, { row: HTMLButtonElement; box: HTMLSpanElement }>();
 		const describeSelection = (): string => this.selected.has('all')
 			? 'All 4 non-ZIP targets selected: NotebookLM, HTML, Markdown, and Split. ZIP bundle is separate.'
 			: `${this.selected.size} target${this.selected.size === 1 ? '' : 's'} selected: ${[...this.selected].map((target) => TARGET_LABELS[target]).join(', ')}.`;
 		const updateSelectionUi = (): void => {
-			for (const row of Array.from(list.querySelectorAll<HTMLButtonElement>('.ve-target'))) {
-				const target = row.getAttribute('data-target') as ExportTarget | null;
-				if (!target) continue;
+			for (const [target, { row, box }] of targetRows) {
 				const selected = this.selected.has(target);
 				row.classList.toggle('ve-target--active', selected);
 				row.setAttribute('aria-pressed', String(selected));
-				row.querySelector('.ve-target__box')?.setText(selected ? '✓' : '');
+				box.setText(selected ? '✓' : '');
 			}
 			const description = describeSelection();
 			selectionSummaryEl?.setText(description);
@@ -220,12 +220,14 @@ export class ExporterSidebarView extends ItemView {
 		};
 
 		const allRow = this.renderTargetRow(list, 'all', 'All (consolidated + split)', isExportRunning());
-		allRow.addEventListener('click', () => toggleTarget('all'));
+		targetRows.set('all', allRow);
+		allRow.row.addEventListener('click', () => toggleTarget('all'));
 
 		for (const cmd of EXPORT_COMMANDS) {
 			if (cmd.target === 'all') continue;
 			const row = this.renderTargetRow(list, cmd.target, cmd.name.replace(/ \(.*\)$/, ''), isExportRunning(), cmd.icon);
-			row.addEventListener('click', () => toggleTarget(cmd.target));
+			targetRows.set(cmd.target, row);
+			row.row.addEventListener('click', () => toggleTarget(cmd.target));
 		}
 
 		const splitPresetRow = targetsCard.createDiv({ cls: 've-sidebar__split-preset' });
@@ -379,7 +381,7 @@ export class ExporterSidebarView extends ItemView {
 		label: string,
 		disabled: boolean,
 		icon = ''
-	): HTMLButtonElement {
+	): { row: HTMLButtonElement; box: HTMLSpanElement } {
 		const selected = this.selected.has(target);
 		const row = parent.createEl('button', {
 			cls: 've-target' + (selected ? ' ve-target--active' : '') + (disabled ? ' ve-target--disabled' : ''),
@@ -387,13 +389,13 @@ export class ExporterSidebarView extends ItemView {
 		});
 		row.disabled = disabled;
 		row.setAttribute('aria-label', label);
-		row.createSpan({ cls: 've-target__box', text: selected ? '✓' : '', attr: { 'aria-hidden': 'true' } });
+		const box = row.createSpan({ cls: 've-target__box', text: selected ? '✓' : '', attr: { 'aria-hidden': 'true' } });
 		if (icon) {
 			const iconEl = row.createSpan({ cls: 've-target__icon', attr: { 'aria-hidden': 'true' } });
 			setIcon(iconEl, icon);
 		}
 		row.createSpan({ cls: 've-target__label', text: label });
-		return row;
+		return { row, box };
 	}
 
 	private renderHistoryRow(parent: HTMLElement, entry: ExportHistoryEntry): void {
