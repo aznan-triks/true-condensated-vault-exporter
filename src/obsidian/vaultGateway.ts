@@ -7,7 +7,7 @@
 import { App, FileSystemAdapter, TFile, normalizePath, Platform } from 'obsidian';
 import { ExportGateway, ExporterSettings, VaultFile } from '../core/types';
 import { compileFilter, isFileIncluded, isTagScopeMatch, reservedOutputPaths } from '../core/filter';
-import { openFolder, pickFolder, resolveElectronShell, runDetachedCommand } from './electronBridge';
+import { openExternalUrl, openFolder, pickFolder, resolveElectronShell, runDetachedCommand } from './electronBridge';
 import * as fs from 'fs';
 import * as path from 'path';
 
@@ -346,6 +346,11 @@ export class ObsidianVaultGateway implements ExportGateway {
 	async openOutputFolder(targetPath: string): Promise<boolean> {
 		if (Platform.isMobile) return false;
 		return openFolder(targetPath);
+	}
+
+	/** Opens an external http(s) URL in the default browser; false otherwise. */
+	async openExternalUrl(url: string): Promise<boolean> {
+		return openExternalUrl(url);
 	}
 
 	/**

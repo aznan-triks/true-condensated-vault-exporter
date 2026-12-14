@@ -3,6 +3,21 @@
 
 > Release notes since **2.3.0** include both **Plain** (everyday summary) and **Technical** (engineering details) notes — use the **Plain / Technical / All** switch in **Settings → Changelog** to read the level of detail you prefer.
 
+## [2.4.0] - 2026-12-14 — Google Drive → NotebookLM Workflow, Redesigned Settings & Interactive Scope Picker
+
+### Added
+
+**Plain** :
+- **No-terminal Google Drive → NotebookLM workflow**: the **NotebookLM & Sync** tab puts the everyday Drive workflow first, with a direct export folder indicator, NotebookLM URL/ID field, and one-click buttons to **Open NotebookLM**, **Open export folder**, or **Choose Google Drive folder…**.
+- **Interactive Folder & File Selector**: pick which vault folders and files to include or exclude directly from a searchable checkbox tree in **Settings → Content & Scope**, with a live included-file counter and one-click **Exclude common noise**.
+- **Automatic cleanup of stale exports**: optionally remove previously exported files that are no longer produced (when notes or folders are deleted or excluded), keeping external and Google Drive export folders 1:1 with your current scope.
+- **Collapsible Advanced CLI Sync**: power users can expand the **Advanced** section in **NotebookLM & Sync** to automate post-export sync via `notebooklm-py` (`--folder`, `--notebook`, `--profile`, `--mirror`, `--dry-run`, `--force`) or a custom shell command.
+
+**Technical** :
+- `src/settings/host.ts`, `src/settings/SettingsTab.ts`, `src/settings/tabs/{generalTab,scopeTab,outputTab,notebooklmTab,htmlAdvancedTab,changelogTab}.ts`: modularized settings into 6 focused tabs with card sections, live NotebookLM readiness badge, and `<details>` auto-expansion on settings search.
+- `src/core/notebooklmSync.ts`, `src/obsidian/electronBridge.ts`, `src/obsidian/vaultGateway.ts`: added `normalizeNotebooklmNotebookId`, `buildNotebooklmUrl`, `buildNotebooklmSyncCommand`, `notebooklmSyncStatus`, `openExternalUrl`, and `cleanStaleExports`.
+- Added `versions.json`, MIT `LICENSE`, and Obsidian-compliant semver release tags (no `v` prefix) in `.github/workflows/release.yml`.
+
 ## [2.3.2] - 2026-11-14 — Automatic Multi-Part Chunking for NotebookLM
 
 ### Added

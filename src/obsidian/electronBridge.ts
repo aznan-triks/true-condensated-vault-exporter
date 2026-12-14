@@ -11,6 +11,8 @@ export interface ElectronShell {
 	showItemInFolder?: (fullPath: string) => void;
 	/** Opens a file or folder with the OS default application; '' means success. */
 	openPath?: (fullPath: string) => Promise<string>;
+	/** Opens an external http(s) URL in the OS default browser. */
+	openExternal?: (url: string) => Promise<void>;
 }
 
 export interface ElectronDialogResult {
@@ -89,6 +91,31 @@ export async function openFolder(folderPath: string): Promise<boolean> {
 		console.warn('[vault-exporter] Could not open ' + folderPath + ':', error);
 		return false;
 	}
+}
+
+/** Opens an http(s) URL in the OS default browser; false when unavailable. */
+export async function openExternalUrl(url: string): Promise<boolean> {
+	const trimmed = url.trim();
+	if (!/^https?:\/\//i.test(trimmed)) return false;
+	const shell = resolveElectronShell();
+	if (typeof shell?.openExternal === 'function') {
+		try {
+			await shell.openExternal(trimmed);
+			return true;
+		} catch (error: unknown) {
+			console.warn('[vault-exporter] Could not open URL ' + trimmed + ':', error);
+		}
+	}
+	try {
+		const hostWindow = (globalThis as { window?: { open?: (u: string, target?: string, features?: string) => unknown } }).window;
+		if (typeof hostWindow?.open === 'function') {
+			hostWindow.open(trimmed, '_blank', 'noopener,noreferrer');
+			return true;
+		}
+	} catch (error: unknown) {
+		console.warn('[vault-exporter] Could not open URL via window.open:', error);
+	}
+	return false;
 }
 
 /**

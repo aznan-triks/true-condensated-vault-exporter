@@ -1849,6 +1849,8 @@ describe('changelog parser & filter engine', () => {
 
 import {
 	buildNotebooklmSyncCommand,
+	buildNotebooklmUrl,
+	normalizeNotebooklmNotebookId,
 	notebooklmSyncStatus,
 	resolveNotebooklmSyncFolder,
 } from '../src/core/notebooklmSync';
@@ -1875,6 +1877,17 @@ describe('NotebookLM sync helpers', () => {
 		expect(cmd).toContain('--mirror');
 		expect(cmd).toContain('--dry-run');
 		expect(cmd).toContain('--force');
+	});
+
+	it('normalizes full NotebookLM URLs and builds direct notebook links', () => {
+		expect(normalizeNotebooklmNotebookId('  ')).toBe('');
+		expect(normalizeNotebooklmNotebookId('abc-123')).toBe('abc-123');
+		expect(
+			normalizeNotebooklmNotebookId('https://notebooklm.google.com/notebook/00000000-0000-4000-8000-000000000001?authuser=1#sources')
+		).toBe('00000000-0000-4000-8000-000000000001');
+		expect(buildNotebooklmUrl('')).toBe('https://notebooklm.google.com/');
+		expect(buildNotebooklmUrl('abc-123')).toBe('https://notebooklm.google.com/notebook/abc-123');
+		expect(buildNotebooklmUrl('https://notebooklm.google.com/notebook/abc-123/')).toBe('https://notebooklm.google.com/notebook/abc-123');
 	});
 
 	it('falls back to postExportCommand in custom command mode and reports readiness accurately', () => {

@@ -54,7 +54,7 @@ const SETTINGS_SECTIONS: readonly SettingsSectionDefinition[] = [
 	{
 		id: 'notebooklm',
 		title: 'NotebookLM & Sync',
-		intro: 'Configure NotebookLM 500k-word chunking and automatic post-export sync via notebooklm-py or MCP.',
+		intro: 'Export cleanly to Google Drive for NotebookLM without any terminal, configure 500k-word chunking, or enable advanced CLI sync.',
 	},
 	{
 		id: 'html',
@@ -791,6 +791,8 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 				if (visible) {
 					sectionMatches += 1;
 					matchedRows.push(row);
+					const details = row.closest<HTMLDetailsElement>('details');
+					if (details) details.open = true;
 				}
 			}
 			for (const card of Array.from(section.querySelectorAll<HTMLElement>('.ve-settings__card'))) {
@@ -845,6 +847,8 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 				for (const prev of Array.from(this.containerEl.querySelectorAll('.ve-settings-row--targeted'))) {
 					prev.removeClass('ve-settings-row--targeted');
 				}
+				const details = row.closest<HTMLDetailsElement>('details');
+				if (details) details.open = true;
 				row.addClass('ve-settings-row--targeted');
 				row.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
 			});

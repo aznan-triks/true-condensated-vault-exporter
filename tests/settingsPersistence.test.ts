@@ -67,7 +67,7 @@ describe('settings persistence (VE-017)', () => {
 		['Custom HTML CSS', 'customCss'], ['Yield Every N Notes', 'yieldEvery'],
 		['Max Words per File (NotebookLM chunking)', 'maxWordsPerFile'],
 		['NotebookLM Sync Script Path', 'notebooklmSyncScriptPath'],
-		['NotebookLM Notebook ID', 'notebooklmNotebookId'],
+		['NotebookLM Notebook URL or ID', 'notebooklmNotebookId'],
 		['NotebookLM Profile', 'notebooklmProfile'],
 		['Run Command After Export', 'postExportCommand'],
 	] as const)('coalesces ten changes to %s while updating live settings immediately', async (label, key) => {

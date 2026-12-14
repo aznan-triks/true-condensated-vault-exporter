@@ -23,6 +23,35 @@ function quoteShellArg(value: string): string {
 }
 
 /**
+ * Extracts the notebook ID from either a raw ID or a full NotebookLM URL
+ * (`https://notebooklm.google.com/notebook/<id>`).
+ */
+export function normalizeNotebooklmNotebookId(raw: string): string {
+	const trimmed = raw.trim();
+	if (!trimmed) return '';
+	const match = trimmed.match(/notebooklm\.google\.com\/notebook\/([^/?#]+)/i);
+	if (match?.[1]) {
+		try {
+			return decodeURIComponent(match[1]).trim();
+		} catch {
+			return match[1].trim();
+		}
+	}
+	return trimmed;
+}
+
+/**
+ * Builds the direct NotebookLM web URL for a notebook ID or URL, falling back
+ * to the NotebookLM home page when no notebook is configured.
+ */
+export function buildNotebooklmUrl(notebookIdOrUrl: string): string {
+	const id = normalizeNotebooklmNotebookId(notebookIdOrUrl);
+	return id
+		? 'https://notebooklm.google.com/notebook/' + encodeURIComponent(id)
+		: 'https://notebooklm.google.com/';
+}
+
+/**
  * Resolves the effective folder that holds exported files for NotebookLM sync.
  */
 export function resolveNotebooklmSyncFolder(settings: ExporterSettings, vaultBasePath: string | null): string {
@@ -52,7 +81,7 @@ export function buildNotebooklmSyncCommand(
 		return settings.postExportCommand.trim();
 	}
 	const script = settings.notebooklmSyncScriptPath.trim();
-	const notebookId = settings.notebooklmNotebookId.trim();
+	const notebookId = normalizeNotebooklmNotebookId(settings.notebooklmNotebookId);
 	const folder = exportFolder.trim();
 	if (!script || !notebookId || !folder) {
 		return '';
@@ -102,8 +131,9 @@ export function notebooklmSyncStatus(
 			: { ready: false, label: 'NotebookLM: Incomplete', detail: 'Enter a custom sync command below.' };
 	}
 	const missing: string[] = [];
+	const normalizedId = normalizeNotebooklmNotebookId(settings.notebooklmNotebookId);
 	if (!settings.notebooklmSyncScriptPath.trim()) missing.push('sync script path');
-	if (!settings.notebooklmNotebookId.trim()) missing.push('notebook ID');
+	if (!normalizedId) missing.push('notebook ID');
 	if (!exportFolder.trim()) missing.push('export folder');
 	if (missing.length > 0) {
 		return {
@@ -115,6 +145,6 @@ export function notebooklmSyncStatus(
 	return {
 		ready: true,
 		label: 'NotebookLM: Ready',
-		detail: 'Syncs ' + exportFolder + ' to notebook ' + settings.notebooklmNotebookId.trim() + '.',
+		detail: 'Syncs ' + exportFolder + ' to notebook ' + normalizedId + '.',
 	};
 }

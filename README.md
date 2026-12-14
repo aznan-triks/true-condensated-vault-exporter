@@ -1,6 +1,6 @@
-# Vault Exporter
+# True Condensated Vault Exporter
 
-An Obsidian desktop plugin for turning a vault, folder, or tagged subset into files ready to read, share, or upload.
+An Obsidian desktop plugin for turning a vault, folder, or tagged subset into clean files ready for **NotebookLM**, Google Drive, reading, or sharing.
 
 > **UI preview.** The images below are illustrative mock-ups, not screenshots from a running Obsidian instance. The plugin uses your Obsidian theme and may look different.
 
@@ -12,7 +12,7 @@ An Obsidian desktop plugin for turning a vault, folder, or tagged subset into fi
 
 | Target | Output |
 |---|---|
-| **NotebookLM** | One structured `.txt` file (or your custom extension) with clear note boundaries and optional metadata. |
+| **NotebookLM** | One structured `.txt` file (or custom extension) with clear note boundaries, optional metadata, and automatic 500k-word multi-part chunking. |
 | **HTML** | A styled document with a searchable table of contents, customizable system/light/dark theme, and print layout. |
 | **Markdown** | One `.md` file (or your custom extension) with an anchored table of contents. |
 | **Split** | One file per folder group (`.txt` by default) or one cleaned file per note (`.md` by default), with optional custom split extension override. |
@@ -32,9 +32,11 @@ The sidebar also shows a scope preview and the five most recent runs, including 
 
 History keeps exact file counts and byte totals, plus the first 20 output paths per run for display/reveal, rather than retaining every path. This never deletes or truncates exported files.
 
-### Scope and content
+### Scope, content & NotebookLM workflow
 
-Use **Scope Root** to limit exports to a vault folder and **Scope Tag** to include notes with a matching frontmatter or inline tag. Excluded folders, files, and folder prefixes apply to both. Previous exporter outputs are automatically excluded, so repeat runs do not ingest their own files.
+Use **Settings → Content & Scope** to pick folders and files from an interactive checkbox tree (with one-click **Exclude common noise**), or limit exports with **Scope Root** and **Scope Tag**. Previous exporter outputs are automatically excluded, so repeat runs never ingest their own files.
+
+For **Google Drive → NotebookLM** without any terminal: open **Settings → NotebookLM & Sync**, choose a folder inside your Google Drive desktop folder, optionally enable **Clean Stale Exported Files**, and use the one-click **Open export folder** and **Open NotebookLM** buttons after exporting. Power users can also expand **Advanced: Automatic CLI Sync** to run a `notebooklm-py` script or custom post-export shell command.
 
 The cleaning pipeline can strip YAML frontmatter, remove Obsidian comments, convert wikilinks in four modes, include Canvas text in visual order, and render a supported subset of Dataview `TABLE`/`LIST` queries to static Markdown. Supported filters include `and`/`or`, comparisons, `in`, `like`, and `contains`/`startswith`/`endswith`. Unsupported Dataview blocks are left intact rather than evaluated as if they matched everything.
 
@@ -42,13 +44,14 @@ Use the **current note** commands to export its folder or create a clean Markdow
 
 ## Install
 
-Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/aznan-triks/true-condensated-vault-exporter/releases). Copy them to:
+- **BRAT**: add `aznan-triks/true-condensated-vault-exporter` as a beta plugin in Obsidian.
+- **Manual**: download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/aznan-triks/true-condensated-vault-exporter/releases) and copy them to:
 
 ```text
 <your-vault>/.obsidian/plugins/true-condensated-vault-exporter/
 ```
 
-Then reload Obsidian and enable **True Condensated Vault Exporter** in **Settings → Community plugins**. For a local build, run `npm ci` followed by `npm run build`, then copy the same three files.
+Reload Obsidian and enable **True Condensated Vault Exporter** in **Settings → Community plugins**. For a local build, run `npm ci` followed by `npm run build`, then copy those three files.
 
 ## Settings worth knowing
 
