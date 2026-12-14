@@ -204,8 +204,8 @@ export function isFileIncluded(relativePath: string, options: FilterOptions | Co
 	}
 
 	const compiled: CompiledFilter = 'scopeRootNorm' in options
-		? (options as CompiledFilter)
-		: compileFilter(options as FilterOptions);
+		? options
+		: compileFilter(options);
 
 	// 0. Only-path override (context commands) wins over everything else
 	if (compiled.onlyPathNorm && normPath !== compiled.onlyPathNorm) {

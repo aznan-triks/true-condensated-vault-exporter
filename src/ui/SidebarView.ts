@@ -327,14 +327,16 @@ export class ExporterSidebarView extends ItemView {
 		runBtn = runButton;
 		updateSelectionUi();
 		if (!isExportRunning()) {
-			runButton.addEventListener('click', async () => {
-				const targets = [...this.selected];
-				if (targets.length === 0) {
-					new Notice('Select at least one export target.');
-					return;
-				}
-				await executeTargets(this.getContext(), targets);
-				await this.refresh();
+			runButton.addEventListener('click', () => {
+				void (async () => {
+					const targets = [...this.selected];
+					if (targets.length === 0) {
+						new Notice('Select at least one export target.');
+						return;
+					}
+					await executeTargets(this.getContext(), targets);
+					await this.refresh();
+				})();
 			});
 		}
 

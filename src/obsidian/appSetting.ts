@@ -52,8 +52,9 @@ export function withSettingsTabId<T extends object>(tab: T, pluginId: string): T
 }
 
 function schedule(callback: () => void): void {
-	const host = typeof window === 'undefined' ? globalThis : window;
-	host.setTimeout(callback, SETTINGS_TAB_RETRY_DELAY_MS);
+	if (typeof window !== 'undefined') {
+		window.setTimeout(callback, SETTINGS_TAB_RETRY_DELAY_MS);
+	}
 }
 
 /** Whether the plugin's tab is visibly active; `null` when it cannot be told. */
@@ -88,7 +89,7 @@ export function openSettingsTab(app: App, tabId: string, tab?: SettingsTabHandle
 	}
 	if (typeof setting.openTabById !== 'function') {
 		try {
-			setting.open();
+			void setting.open();
 		} catch (error: unknown) {
 			console.warn('[vault-exporter] Could not open app settings:', error);
 			return;

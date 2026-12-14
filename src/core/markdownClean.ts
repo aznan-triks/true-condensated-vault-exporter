@@ -157,7 +157,7 @@ export function removeComments(content: string): string {
 }
 
 export function cleanCallouts(content: string): string {
-	return content.replace(/^>\s*\[!([A-Za-z_-]+)\](?:[ \t]*(.*))?$/gm, (_match, type, title) => {
+	return content.replace(/^>\s*\[!([A-Za-z_-]+)\](?:[ \t]*(.*))?$/gm, (_match, type: string, title?: string) => {
 		const calloutTitle = title ? ': ' + title : '';
 		return '> **[' + type.toUpperCase() + calloutTitle + ']**';
 	});

@@ -197,22 +197,24 @@ function renderInteractiveSelectorCard(host: SettingsTabHost, root: HTMLElement)
 		text: 'Exclude common noise',
 		attr: { type: 'button', title: 'Add archives, vendor, upstream, third_party, backups, legacy, test-vault to Excluded Folders' },
 	});
-	noiseBtn.addEventListener('click', async () => {
-		const lowerExisting = new Set(s.excludedFolders.map((f) => f.toLowerCase()));
-		const added: string[] = [];
-		for (const item of COMMON_NOISE_FOLDERS) {
-			if (!lowerExisting.has(item)) {
-				s.excludedFolders.push(item);
-				added.push(item);
+	noiseBtn.addEventListener('click', () => {
+		void (async () => {
+			const lowerExisting = new Set(s.excludedFolders.map((f) => f.toLowerCase()));
+			const added: string[] = [];
+			for (const item of COMMON_NOISE_FOLDERS) {
+				if (!lowerExisting.has(item)) {
+					s.excludedFolders.push(item);
+					added.push(item);
+				}
 			}
-		}
-		if (added.length === 0) {
-			new Notice('All common noise folders are already excluded.');
-			return;
-		}
-		await host.saveNow();
-		new Notice('Excluded ' + added.length + ' noise folder pattern(s).');
-		host.display();
+			if (added.length === 0) {
+				new Notice('All common noise folders are already excluded.');
+				return;
+			}
+			await host.saveNow();
+			new Notice('Excluded ' + added.length + ' noise folder pattern(s).');
+			host.display();
+		})();
 	});
 
 	const statsEl = row.createDiv({ cls: 've-picker__stats' });
@@ -262,14 +264,16 @@ function renderInteractiveSelectorCard(host: SettingsTabHost, root: HTMLElement)
 				if (ancestorExcluded) {
 					itemEl.createSpan({ cls: 've-picker__tag', text: 'excluded by parent' });
 				}
-				cb.addEventListener('change', async () => {
-					if (cb.checked) {
-						s.excludedFolders = s.excludedFolders.filter((entry) => pathKey(entry).toLowerCase() !== normFolder);
-					} else if (!s.excludedFolders.some((entry) => pathKey(entry).toLowerCase() === normFolder)) {
-						s.excludedFolders = [...s.excludedFolders, folder];
-					}
-					await host.saveNow();
-					host.display();
+				cb.addEventListener('change', () => {
+					void (async () => {
+						if (cb.checked) {
+							s.excludedFolders = s.excludedFolders.filter((entry) => pathKey(entry).toLowerCase() !== normFolder);
+						} else if (!s.excludedFolders.some((entry) => pathKey(entry).toLowerCase() === normFolder)) {
+							s.excludedFolders = [...s.excludedFolders, folder];
+						}
+						await host.saveNow();
+						host.display();
+					})();
 				});
 			}
 			if (matching.length > 120) {
@@ -295,14 +299,16 @@ function renderInteractiveSelectorCard(host: SettingsTabHost, root: HTMLElement)
 				if (excludedByFolder) {
 					itemEl.createSpan({ cls: 've-picker__tag', text: 'excluded by folder/scope' });
 				}
-				cb.addEventListener('change', async () => {
-					if (cb.checked) {
-						s.excludedFiles = s.excludedFiles.filter((entry) => pathKey(entry).toLowerCase() !== normFile);
-					} else if (!s.excludedFiles.some((entry) => pathKey(entry).toLowerCase() === normFile)) {
-						s.excludedFiles = [...s.excludedFiles, file];
-					}
-					await host.saveNow();
-					host.display();
+				cb.addEventListener('change', () => {
+					void (async () => {
+						if (cb.checked) {
+							s.excludedFiles = s.excludedFiles.filter((entry) => pathKey(entry).toLowerCase() !== normFile);
+						} else if (!s.excludedFiles.some((entry) => pathKey(entry).toLowerCase() === normFile)) {
+							s.excludedFiles = [...s.excludedFiles, file];
+						}
+						await host.saveNow();
+						host.display();
+					})();
 				});
 			}
 			if (matching.length > 120) {

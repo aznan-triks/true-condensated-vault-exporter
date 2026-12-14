@@ -4,7 +4,6 @@
  */
 
 import { Setting } from 'obsidian';
-import { SplitPresetId } from '../../core/types';
 import {
 	COMMON_EXPORT_EXTENSIONS,
 	normalizeExtension,
@@ -150,7 +149,7 @@ export function renderOutputTab(host: SettingsTabHost, root: HTMLElement): void 
 	const splitDest = host.createSetting(splitCard, 'Split Files Destination Folder', 'Vault-relative folder or absolute disk path (desktop only) for split files.');
 	splitDest.setting.addText((text) => {
 		text.setValue(s.splitOutputFolder);
-		text.inputEl.style.width = '100%';
+		text.inputEl.addClass('ve-input-full');
 		text.onChange((val) => {
 			s.splitOutputFolder = val.trim();
 			host.scheduleSave();
@@ -211,11 +210,13 @@ function renderGlobalExtensionSetting(host: SettingsTabHost, containerEl: HTMLEl
 				'aria-pressed': String(normalizeExtension(s.outputExtension) === extChoice),
 			},
 		});
-		pill.addEventListener('click', async () => {
-			s.outputExtension = extChoice;
-			if (inputRef) inputRef.value = extChoice;
-			await host.saveNow();
-			host.display();
+		pill.addEventListener('click', () => {
+			void (async () => {
+				s.outputExtension = extChoice;
+				if (inputRef) inputRef.value = extChoice;
+				await host.saveNow();
+				host.display();
+			})();
 		});
 	}
 	refreshExtensionPills(pillsRow, s.outputExtension);
@@ -261,11 +262,13 @@ function renderSplitExtensionSetting(host: SettingsTabHost, containerEl: HTMLEle
 				'aria-pressed': String(normalizeExtension(s.splitFileExtension) === extChoice),
 			},
 		});
-		pill.addEventListener('click', async () => {
-			s.splitFileExtension = extChoice;
-			if (inputRef) inputRef.value = extChoice;
-			await host.saveNow();
-			host.display();
+		pill.addEventListener('click', () => {
+			void (async () => {
+				s.splitFileExtension = extChoice;
+				if (inputRef) inputRef.value = extChoice;
+				await host.saveNow();
+				host.display();
+			})();
 		});
 	}
 	refreshExtensionPills(pillsRow, s.splitFileExtension);
@@ -303,12 +306,14 @@ function renderConsolidatedPathSetting(
 			attr: { type: 'button' },
 		});
 		btn.title = 'Switch ' + title + ' to ' + ext;
-		btn.addEventListener('click', async () => {
-			const updated = replaceFileExtension(s[key], ext);
-			s[key] = updated;
-			if (inputRef) inputRef.value = updated;
-			await host.saveNow();
-			host.display();
+		btn.addEventListener('click', () => {
+			void (async () => {
+				const updated = replaceFileExtension(s[key], ext);
+				s[key] = updated;
+				if (inputRef) inputRef.value = updated;
+				await host.saveNow();
+				host.display();
+			})();
 		});
 	}
 }
@@ -336,10 +341,12 @@ function renderSplitPresetsSetting(host: SettingsTabHost, containerEl: HTMLEleme
 		});
 		btn.createSpan({ cls: 've-preset-pill__title', text: preset.label });
 		btn.createSpan({ cls: 've-preset-pill__desc', text: preset.description });
-		btn.addEventListener('click', async () => {
-			applySplitPreset(s, preset.id as SplitPresetId);
-			await host.saveNow();
-			host.display();
+		btn.addEventListener('click', () => {
+			void (async () => {
+				applySplitPreset(s, preset.id);
+				await host.saveNow();
+				host.display();
+			})();
 		});
 	}
 }
@@ -374,22 +381,26 @@ function renderSplitSubfoldersSetting(host: SettingsTabHost, containerEl: HTMLEl
 			attr: { type: 'button' },
 		});
 		modeBtn.title = 'Cycle depth override for this folder: Default → Direct (/*) → Recursive (/**)';
-		modeBtn.addEventListener('click', async () => {
-			const nextEntry = isRecursive ? baseFolder : isDirect ? baseFolder + '/**' : baseFolder + '/*';
-			const updated = [...s.splitSubfolders];
-			updated[index] = nextEntry;
-			s.splitSubfolders = updated;
-			await host.saveNow();
-			host.display();
+		modeBtn.addEventListener('click', () => {
+			void (async () => {
+				const nextEntry = isRecursive ? baseFolder : isDirect ? baseFolder + '/**' : baseFolder + '/*';
+				const updated = [...s.splitSubfolders];
+				updated[index] = nextEntry;
+				s.splitSubfolders = updated;
+				await host.saveNow();
+				host.display();
+			})();
 		});
 
 		const delBtn = itemRow.createEl('button', { text: '✕', cls: 've-list-item__del', attr: { type: 'button' } });
 		delBtn.title = 'Remove';
 		delBtn.setAttribute('aria-label', 'Remove ' + item);
-		delBtn.addEventListener('click', async () => {
-			s.splitSubfolders = s.splitSubfolders.filter((_, i) => i !== index);
-			await host.saveNow();
-			host.display();
+		delBtn.addEventListener('click', () => {
+			void (async () => {
+				s.splitSubfolders = s.splitSubfolders.filter((_, i) => i !== index);
+				await host.saveNow();
+				host.display();
+			})();
 		});
 	});
 
@@ -401,10 +412,12 @@ function renderSplitSubfoldersSetting(host: SettingsTabHost, containerEl: HTMLEl
 		pills.createSpan({ text: 'Quick add:', cls: 've-quick-tags__label' });
 		candidates.slice(0, 12).forEach((candidate) => {
 			const pill = pills.createEl('button', { text: '+ ' + candidate, cls: 've-tag-pill', attr: { type: 'button' } });
-			pill.addEventListener('click', async () => {
-				s.splitSubfolders = [...s.splitSubfolders, candidate];
-				await host.saveNow();
-				host.display();
+			pill.addEventListener('click', () => {
+				void (async () => {
+					s.splitSubfolders = [...s.splitSubfolders, candidate];
+					await host.saveNow();
+					host.display();
+				})();
 			});
 		});
 	}
@@ -422,10 +435,10 @@ function renderSplitSubfoldersSetting(host: SettingsTabHost, containerEl: HTMLEl
 		text.onChange((value) => {
 			newText = value.trim();
 		});
-		text.inputEl.addEventListener('keydown', async (event) => {
+		text.inputEl.addEventListener('keydown', (event) => {
 			if (event.key === 'Enter') {
 				event.preventDefault();
-				await addFolder();
+				void addFolder();
 			}
 		});
 		new VaultPathSuggest(host.app, text.inputEl, () => host.plugin.gateway.getAllFolders());

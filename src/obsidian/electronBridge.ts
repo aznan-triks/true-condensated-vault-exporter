@@ -36,7 +36,9 @@ export interface ElectronModule {
 /** Resolves the Electron namespace, or null when it is unavailable. */
 export function resolveElectronModule(): ElectronModule | null {
 	try {
-		const hostWindow = (globalThis as { window?: { require?: (id: string) => unknown } }).window;
+		const hostWindow = typeof window !== 'undefined'
+			? (window as unknown as { require?: (id: string) => unknown })
+			: undefined;
 		const loader = typeof hostWindow?.require === 'function'
 			? hostWindow.require
 			: typeof require === 'function' ? require : null;
@@ -107,9 +109,8 @@ export async function openExternalUrl(url: string): Promise<boolean> {
 		}
 	}
 	try {
-		const hostWindow = (globalThis as { window?: { open?: (u: string, target?: string, features?: string) => unknown } }).window;
-		if (typeof hostWindow?.open === 'function') {
-			hostWindow.open(trimmed, '_blank', 'noopener,noreferrer');
+		if (typeof window !== 'undefined' && typeof window.open === 'function') {
+			window.open(trimmed, '_blank', 'noopener,noreferrer');
 			return true;
 		}
 	} catch (error: unknown) {
@@ -124,7 +125,9 @@ export async function openExternalUrl(url: string): Promise<boolean> {
  */
 export function runDetachedCommand(command: string, cwd?: string): boolean {
 	try {
-		const hostWindow = (globalThis as { window?: { require?: (id: string) => unknown } }).window;
+		const hostWindow = typeof window !== 'undefined'
+			? (window as unknown as { require?: (id: string) => unknown })
+			: undefined;
 		const loader = typeof hostWindow?.require === 'function'
 			? hostWindow.require
 			: typeof require === 'function' ? require : null;

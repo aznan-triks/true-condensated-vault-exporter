@@ -760,9 +760,9 @@
 	white-space: nowrap;
 }
 
-.ve-settings__sections [hidden],
-.ve-settings__search-results[hidden] {
-	display: none !important;
+.ve-settings .ve-settings__sections [hidden],
+.ve-settings .ve-settings__search-results[hidden] {
+	display: none;
 }
 
 .ve-settings__invalid .setting-item-description {
@@ -1063,8 +1063,17 @@
  * Settings UX Upgrade: Header Badges, Change Tracking, Extensions & Changelog
  * ========================================================================= */
 
-.is-hidden {
-	display: none !important;
+.ve-settings .is-hidden,
+.ve-settings .ve-settings__search-jump.is-hidden {
+	display: none;
+}
+
+.ve-input-full {
+	width: 100%;
+}
+
+.ve-panel__bar--complete {
+	width: 100%;
 }
 
 .ve-settings__header {
@@ -1090,8 +1099,16 @@
 	flex-wrap: wrap;
 }
 
-.ve-settings__header h2 {
+.ve-settings__header h2,
+.ve-settings__header-title .setting-item-heading {
 	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.ve-settings__header-title .setting-item-heading .setting-item-name {
+	font-size: var(--h2-size, 1.4em);
+	font-weight: var(--font-semibold, 600);
 }
 
 .ve-settings__intro {
@@ -1782,11 +1799,24 @@
 	border-bottom: 1px solid var(--background-modifier-border);
 }
 
-.ve-settings__card-header h4 {
+.ve-settings__card-header h4,
+.ve-settings__card-header .setting-item-heading {
 	margin: 0;
+	padding: 0;
+	border: none;
+}
+
+.ve-settings__card-header .setting-item-heading .setting-item-name {
 	font-size: var(--font-ui-medium, 0.95rem);
 	font-weight: var(--font-semibold, 600);
 	color: var(--text-normal);
+}
+
+.ve-settings__card-header .setting-item-heading .setting-item-description {
+	margin: 4px 0 0;
+	font-size: var(--font-ui-smaller, 0.8rem);
+	color: var(--text-muted);
+	line-height: 1.4;
 }
 
 .ve-settings__card-desc {

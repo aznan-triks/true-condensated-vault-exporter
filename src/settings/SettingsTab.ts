@@ -253,9 +253,9 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 	createCard(parent: HTMLElement, title: string, desc?: string): HTMLElement {
 		const card = parent.createDiv({ cls: 've-settings__card' });
 		const head = card.createDiv({ cls: 've-settings__card-header' });
-		head.createEl('h4', { text: title });
+		const heading = new Setting(head).setName(title).setHeading();
 		if (desc) {
-			head.createEl('p', { cls: 've-settings__card-desc', text: desc });
+			heading.setDesc(desc);
 		}
 		return card.createDiv({ cls: 've-settings__card-body' });
 	}
@@ -264,7 +264,7 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 		const header = root.createDiv({ cls: 've-settings__header' });
 		const left = header.createDiv({ cls: 've-settings__header-main' });
 		const titleRow = left.createDiv({ cls: 've-settings__header-title' });
-		titleRow.createEl('h2', { text: 'Vault Exporter' });
+		new Setting(titleRow).setName('Vault Exporter').setHeading();
 		const ver = this.plugin.manifest?.version;
 		if (ver) {
 			titleRow.createSpan({ cls: 've-badge ve-badge--version', text: 'v' + ver });
@@ -364,14 +364,16 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 				text: 'Reset all to defaults',
 				attr: { type: 'button' },
 			});
-			resetAllBtn.addEventListener('click', async () => {
-				const target = this.plugin.settings as unknown as Record<string, unknown>;
-				for (const key of RESETTABLE_KEYS) {
-					setSettingAt(target, key, structuredClone(DEFAULT_SETTINGS[key]));
-				}
-				this.onlyChanged = false;
-				await this.saveNow();
-				this.display();
+			resetAllBtn.addEventListener('click', () => {
+				void (async () => {
+					const target = this.plugin.settings as unknown as Record<string, unknown>;
+					for (const key of RESETTABLE_KEYS) {
+						setSettingAt(target, key, structuredClone(DEFAULT_SETTINGS[key]));
+					}
+					this.onlyChanged = false;
+					await this.saveNow();
+					this.display();
+				})();
 			});
 		}
 	}
@@ -701,10 +703,12 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 			const delBtn = itemRow.createEl('button', { text: '✕', cls: 've-list-item__del', attr: { type: 'button' } });
 			delBtn.title = 'Remove';
 			delBtn.setAttribute('aria-label', 'Remove ' + item);
-			delBtn.addEventListener('click', async () => {
-				const updated = items.filter((_, i) => i !== index);
-				if (onSave) await onSave(updated);
-				this.display();
+			delBtn.addEventListener('click', () => {
+				void (async () => {
+					const updated = items.filter((_, i) => i !== index);
+					if (onSave) await onSave(updated);
+					this.display();
+				})();
 			});
 		});
 
@@ -716,10 +720,12 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 				candidates.slice(0, 15).forEach((candidate) => {
 					const pill = pillsContainer.createEl('button', { text: '+ ' + candidate, cls: 've-tag-pill', attr: { type: 'button' } });
 					pill.title = 'Click to ignore property: ' + candidate;
-					pill.addEventListener('click', async () => {
-						const updated = [...items, candidate];
-						if (onSave) await onSave(updated);
-						this.display();
+					pill.addEventListener('click', () => {
+						void (async () => {
+							const updated = [...items, candidate];
+							if (onSave) await onSave(updated);
+							this.display();
+						})();
 					});
 				});
 			}
@@ -732,13 +738,15 @@ export class VaultExporterSettingsTab extends PluginSettingTab implements Settin
 			text.onChange((value) => {
 				newText = value.trim();
 			});
-			text.inputEl.addEventListener('keydown', async (event) => {
+			text.inputEl.addEventListener('keydown', (event) => {
 				if (event.key === 'Enter') {
 					event.preventDefault();
 					if (newText && !items.includes(newText)) {
-						const updated = [...items, newText];
-						if (onSave) await onSave(updated);
-						this.display();
+						void (async () => {
+							const updated = [...items, newText];
+							if (onSave) await onSave(updated);
+							this.display();
+						})();
 					}
 				}
 			});

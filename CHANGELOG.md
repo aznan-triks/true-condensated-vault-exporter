@@ -3,6 +3,18 @@
 
 > Release notes since **2.3.0** include both **Plain** (everyday summary) and **Technical** (engineering details) notes — use the **Plain / Technical / All** switch in **Settings → Changelog** to read the level of detail you prefer.
 
+## [2.4.1] - 2026-12-14 — Obsidian Community Plugin Review Compliance
+
+### Fixed
+
+**Plain** :
+- **Obsidian Community Plugin compliance**: aligned settings headings, changelog rendering, file deletion, and stylesheets with Obsidian's official plugin review guidelines so the plugin installs cleanly from the Obsidian Community directory.
+
+**Technical** :
+- `src/settings/SettingsTab.ts`, `styles.css`: replaced raw HTML headings (`h2`, `h4`) with `new Setting(...).setName(...).setHeading()` and removed `!important` overrides in favor of scoped selectors.
+- `src/settings/tabs/changelogTab.ts`, `src/ui/ProgressPanel.ts`: removed all `innerHTML` and `document.createElement` calls, rendering changelog cards and progress rows exclusively via Obsidian DOM helpers (`createDiv`, `createSpan`, `createEl`, `appendText`).
+- `src/settings/tabs/{generalTab,htmlAdvancedTab,notebooklmTab,outputTab,scopeTab}.ts`, `src/ui/SidebarView.ts`, `src/main.ts`, `src/obsidian/{appSetting,electronBridge,vaultGateway}.ts`, `src/core/{dataviewEngine,extension,filter,htmlFormatter,markdownClean}.ts`, `src/features/exportSplit.ts`: moved static inline widths to CSS classes (`.ve-input-full`, `.ve-panel__bar--complete`), switched stale vault file deletion to `app.fileManager.trashFile()`, eliminated `globalThis` and control-character regexes, and cleaned up floating promises and redundant TypeScript assertions.
+
 ## [2.4.0] - 2026-12-14 — Google Drive → NotebookLM Workflow, Redesigned Settings & Interactive Scope Picker
 
 ### Added

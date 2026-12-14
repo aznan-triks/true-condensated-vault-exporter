@@ -105,7 +105,7 @@ export class ObsidianVaultGateway implements ExportGateway {
 		const cache = this.app.metadataCache.getFileCache(file);
 		if (!cache) return [];
 		const bodyTags = (cache.tags ?? []).map((item) => item.tag);
-		const fm = cache.frontmatter?.tags;
+		const fm: unknown = cache.frontmatter?.tags;
 		const fmTags = Array.isArray(fm)
 			? fm.map((value) => String(value))
 			: typeof fm === 'string' ? [fm] : [];
@@ -333,7 +333,7 @@ export class ObsidianVaultGateway implements ExportGateway {
 			if (!allowed.has(ext)) continue;
 			if (kept.has(normFile.toLowerCase())) continue;
 			try {
-				await this.app.vault.delete(file);
+				await this.app.fileManager.trashFile(file);
 				deleted.push(normFile);
 			} catch (err: unknown) {
 				console.warn('[vault-exporter] Could not remove stale output ' + normFile + ':', err);

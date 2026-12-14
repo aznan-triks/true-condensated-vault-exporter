@@ -76,7 +76,7 @@ export function renderNotebooklmTab(host: SettingsTabHost, root: HTMLElement): v
 	notebookId.setting.addText((text) => {
 		text.setPlaceholder('https://notebooklm.google.com/notebook/xxxxxxxx-xxxx-...');
 		text.setValue(s.notebooklmNotebookId);
-		text.inputEl.style.width = '100%';
+		text.inputEl.addClass('ve-input-full');
 		text.onChange((val) => {
 			s.notebooklmNotebookId = val.trim();
 			host.scheduleSave();
@@ -95,41 +95,47 @@ export function renderNotebooklmTab(host: SettingsTabHost, root: HTMLElement): v
 		attr: { type: 'button' },
 	});
 	refreshNotebookButton();
-	openNotebookBtn.addEventListener('click', async () => {
-		const url = buildNotebooklmUrl(s.notebooklmNotebookId);
-		const ok = await host.plugin.gateway.openExternalUrl(url);
-		if (!ok) {
-			new Notice('Could not open NotebookLM on this device.');
-		}
+	openNotebookBtn.addEventListener('click', () => {
+		void (async () => {
+			const url = buildNotebooklmUrl(s.notebooklmNotebookId);
+			const ok = await host.plugin.gateway.openExternalUrl(url);
+			if (!ok) {
+				new Notice('Could not open NotebookLM on this device.');
+			}
+		})();
 	});
 
 	const openFolderBtn = quickActions.createEl('button', {
 		text: 'Open export folder',
 		attr: { type: 'button' },
 	});
-	openFolderBtn.addEventListener('click', async () => {
-		const folder = getExportFolder();
-		if (!folder) {
-			new Notice('Choose an export folder first.');
-			return;
-		}
-		const ok = await host.plugin.gateway.openOutputFolder(folder);
-		if (!ok) {
-			new Notice('Could not open the export folder on this device.');
-		}
+	openFolderBtn.addEventListener('click', () => {
+		void (async () => {
+			const folder = getExportFolder();
+			if (!folder) {
+				new Notice('Choose an export folder first.');
+				return;
+			}
+			const ok = await host.plugin.gateway.openOutputFolder(folder);
+			if (!ok) {
+				new Notice('Could not open the export folder on this device.');
+			}
+		})();
 	});
 
 	const pickDriveBtn = quickActions.createEl('button', {
 		text: hasExternalFolder ? 'Change export folder…' : 'Choose Google Drive folder…',
 		attr: { type: 'button' },
 	});
-	pickDriveBtn.addEventListener('click', async () => {
-		const picked = await host.pickExternalOutputFolder();
-		if (picked && !s.useExternalOutputFolder) {
-			s.useExternalOutputFolder = true;
-			await host.saveNow();
-			host.display();
-		}
+	pickDriveBtn.addEventListener('click', () => {
+		void (async () => {
+			const picked = await host.pickExternalOutputFolder();
+			if (picked && !s.useExternalOutputFolder) {
+				s.useExternalOutputFolder = true;
+				await host.saveNow();
+				host.display();
+			}
+		})();
 	});
 
 	// 2. NotebookLM source limits & chunking
@@ -222,7 +228,7 @@ export function renderNotebooklmTab(host: SettingsTabHost, root: HTMLElement): v
 	scriptPath.setting.addText((text) => {
 		text.setPlaceholder('/path/to/notebooklm-sync.py');
 		text.setValue(s.notebooklmSyncScriptPath);
-		text.inputEl.style.width = '100%';
+		text.inputEl.addClass('ve-input-full');
 		text.onChange((val) => {
 			s.notebooklmSyncScriptPath = val.trim();
 			host.scheduleSave();
@@ -274,7 +280,7 @@ export function renderNotebooklmTab(host: SettingsTabHost, root: HTMLElement): v
 	postCommand.setting.addText((text) => {
 		text.setPlaceholder('e.g. python scripts/notebooklm-sync.py my-notebook');
 		text.setValue(s.postExportCommand);
-		text.inputEl.style.width = '100%';
+		text.inputEl.addClass('ve-input-full');
 		text.onChange((val) => {
 			s.postExportCommand = val.trim();
 			host.scheduleSave();

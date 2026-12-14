@@ -133,7 +133,13 @@ function relativeToFolder(notePath: string, folderPath: string): string | null {
 
 /** Portable generated segment; configured destination roots are not rewritten. */
 function safeSegment(segment: string): string {
-	const safe = segment.replace(/[<>:"/\\|?*\u0000-\u001f]/g, '_').replace(/[. ]+$/, '') || '_';
+	let sanitized = '';
+	for (let i = 0; i < segment.length; i++) {
+		const ch = segment[i]!;
+		const code = segment.charCodeAt(i);
+		sanitized += code <= 0x1f || '<>:"/\\|?*'.includes(ch) ? '_' : ch;
+	}
+	const safe = sanitized.replace(/[. ]+$/, '') || '_';
 	return /^(?:CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])(?:\.|$)/i.test(safe) ? '_' + safe : safe;
 }
 

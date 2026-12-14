@@ -20,8 +20,17 @@ function escapeHtml(text: string): string {
 		.replace(/\x27/g, '&#039;');
 }
 
+function stripUrlControlChars(value: string): string {
+	let out = '';
+	for (let i = 0; i < value.length; i++) {
+		const code = value.charCodeAt(i);
+		if (code > 0x20 && code !== 0x7f) out += value[i];
+	}
+	return out;
+}
+
 function safeUrlAttribute(value: string, allowDataImage = false): string | null {
-	const normalized = value.trim().replace(/[\u0000-\u0020\u007f]/g, '');
+	const normalized = stripUrlControlChars(value.trim());
 	const scheme = normalized.match(/^([a-z][a-z0-9+.-]*):/i)?.[1]?.toLowerCase();
 	if (!scheme) return value;
 	if (['http', 'https', 'mailto', 'tel'].includes(scheme)) return value;
@@ -48,7 +57,7 @@ export function renderInline(text: string): string {
 	const stash: string[] = [];
 	const put = (html: string): string => {
 		stash.push(html);
-		return '\u0001' + (stash.length - 1) + '\u0001';
+		return '\uE000' + (stash.length - 1) + '\uE001';
 	};
 
 	// `code` spans first (contents stay verbatim)
@@ -80,7 +89,7 @@ export function renderInline(text: string): string {
 			return put('<a href="' + bare + '">' + bare + '</a>') + tail;
 		});
 
-	return out.replace(/\u0001(\d+)\u0001/g, (_m, i: string) => stash[Number(i)] ?? '');
+	return out.replace(/\uE000(\d+)\uE001/g, (_m, i: string) => stash[Number(i)] ?? '');
 }
 
 function closeBlock(out: string[], kind: 'list' | 'table' | 'quote', listTag = 'ul'): void {

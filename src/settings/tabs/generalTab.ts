@@ -63,7 +63,7 @@ export function renderGeneralTab(host: SettingsTabHost, root: HTMLElement): void
 	externalFolder.setting.addText((text) => {
 		text.setValue(host.plugin.settings.externalOutputFolder);
 		text.setPlaceholder('C:\\Exports or /example/Exports');
-		text.inputEl.style.width = '100%';
+		text.inputEl.addClass('ve-input-full');
 		text.onChange((value) => {
 			host.plugin.settings.externalOutputFolder = value.trim();
 			host.scheduleSave();

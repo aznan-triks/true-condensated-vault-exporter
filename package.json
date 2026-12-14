@@ -1,6 +1,6 @@
 {
   "name": "true-condensated-vault-exporter",
-  "version": "2.4.0",
+  "version": "2.4.1",
   "description": "Obsidian desktop plugin for exporting vaults to NotebookLM text, HTML, Markdown, split files, or ZIP bundles.",
   "main": "main.js",
   "type": "module",

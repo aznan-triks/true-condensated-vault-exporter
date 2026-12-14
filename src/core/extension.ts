@@ -26,10 +26,17 @@ export const MAX_EXTENSION_LENGTH = 32;
  * - Collapses consecutive dots (supports multi-part extensions like `.llm.txt` while blocking `..`).
  * - Always returns a leading dot when non-empty (e.g. `'txt'` -> `'.txt'`, `'.mdx'` -> `'.mdx'`).
  */
+function hasControlChar(value: string): boolean {
+	for (let i = 0; i < value.length; i++) {
+		if (value.charCodeAt(i) <= 0x1f) return true;
+	}
+	return false;
+}
+
 export function normalizeExtension(raw: string): string {
 	if (typeof raw !== 'string') return '';
 	const trimmed = raw.trim().replace(/^\*+/, '').trim();
-	if (!trimmed || /[<>:"/\\|?*\u0000-\u001f]/.test(trimmed)) return '';
+	if (!trimmed || /[<>:"/\\|?*]/.test(trimmed) || hasControlChar(trimmed)) return '';
 	const cleaned = trimmed
 		.replace(/^\.+/, '')
 		.replace(/[.\s]+$/, '')

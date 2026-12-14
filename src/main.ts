@@ -51,7 +51,7 @@ export default class VaultExporterPlugin extends Plugin {
 
 		// Ribbon Icon
 		this.addRibbonIcon('file-up', 'Vault Exporter', () => {
-			this.activateSidebarView();
+			void this.activateSidebarView();
 		});
 
 		// Commands Palette
@@ -138,7 +138,7 @@ export default class VaultExporterPlugin extends Plugin {
 	}
 
 	async loadSettings(): Promise<void> {
-		const loaded = await this.loadData();
+		const loaded: unknown = await this.loadData();
 		// New format: { settings, history }. Legacy format: the settings object itself.
 		let settingsRaw: unknown = loaded;
 		let historyRaw: unknown = undefined;
@@ -199,7 +199,7 @@ export default class VaultExporterPlugin extends Plugin {
 		if (leaves.length > 0) {
 			const leaf = leaves[0];
 			if (leaf) {
-				this.app.workspace.revealLeaf(leaf);
+				await this.app.workspace.revealLeaf(leaf);
 			}
 			return;
 		}
@@ -210,7 +210,7 @@ export default class VaultExporterPlugin extends Plugin {
 				type: VIEW_TYPE_EXPORTER_SIDEBAR,
 				active: true,
 			});
-			this.app.workspace.revealLeaf(rightLeaf);
+			await this.app.workspace.revealLeaf(rightLeaf);
 		}
 	}
 }

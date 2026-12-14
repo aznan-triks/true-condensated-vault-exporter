@@ -97,18 +97,18 @@ export class ProgressPanel {
 
 	log(message: string, isError = false): void {
 		if (this.destroyed) return;
-		const row = document.createElement('div');
-		row.className = 've-panel__row' + (isError ? ' ve-panel__row--error' : '');
-		const icon = document.createElement('span');
-		icon.className = 've-panel__icon';
-		icon.textContent = isError ? '\u2715' : '\u2139';
-		const text = document.createElement('span');
-		text.className = 've-panel__text';
-		text.textContent = message;
-		row.appendChild(icon);
-		row.appendChild(text);
+		const row = this.logEl.createDiv({
+			cls: 've-panel__row' + (isError ? ' ve-panel__row--error' : ''),
+		});
+		row.createSpan({
+			cls: 've-panel__icon',
+			text: isError ? '\u2715' : '\u2139',
+		});
+		row.createSpan({
+			cls: 've-panel__text',
+			text: message,
+		});
 
-		this.logEl.appendChild(row);
 		while (this.logEl.children.length > 80) {
 			this.logEl.firstElementChild?.remove();
 		}
@@ -127,7 +127,7 @@ export class ProgressPanel {
 		}
 		this.statusEl.setText(outcome === 'success' ? 'Done' : outcome === 'cancelled' ? 'Cancelled' : 'Failed');
 		this.statusEl.className = 've-panel__status ve-panel__status--' + outcome;
-		if (outcome === 'success') this.barEl.style.width = '100%';
+		if (outcome === 'success') this.barEl.addClass('ve-panel__bar--complete');
 
 		const parts: string[] = [summary, 'in ' + formatDuration(durationMs)];
 		if (info?.fileCount !== undefined) {

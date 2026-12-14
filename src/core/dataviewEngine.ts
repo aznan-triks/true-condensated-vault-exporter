@@ -507,7 +507,7 @@ function parseCondition(p: ParserState, item: ParsedFile): boolean {
 	let op: Op;
 	const two = p.src.slice(p.pos, p.pos + 2);
 	if (two === '!=' || two === '>=' || two === '<=') {
-		op = two as Op;
+		op = two;
 		p.pos += 2;
 	} else if ('=><'.includes(p.src[p.pos] ?? '')) {
 		op = p.src[p.pos] as Op;

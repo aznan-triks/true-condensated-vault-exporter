@@ -4,9 +4,11 @@
 
 import { Notice, requestUrl } from 'obsidian';
 import {
+	CHANGELOG_CATEGORY_CLASSES,
+	CHANGELOG_CATEGORY_ICONS,
 	KNOWN_CHANGELOG_CATEGORIES,
-	buildChangelogVersionCard,
 	filterAndGroupChangelog,
+	parseChangelogVoiceBlocks,
 	parseRawChangelogMarkdown,
 	type ChangelogViewMode,
 	type RawChangelogItem,
@@ -141,10 +143,162 @@ export class ChangelogTabRenderer {
 		return parsed;
 	}
 
-	private appendSafeHtml(parent: HTMLElement, html: string): void {
-		const tpl = document.createElement('template');
-		tpl.innerHTML = html;
-		parent.appendChild(tpl.content.cloneNode(true));
+	private renderInlineMarkdown(parent: HTMLElement, line: string): void {
+		const tokenRe = /`([^`]+)`|\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)|~~([^~]+)~~|\*\*([^*]+)\*\*|__([^_]+)__|\*([^*]+)\*|_([^_]+)_/g;
+		let lastIndex = 0;
+		let match: RegExpExecArray | null;
+		while ((match = tokenRe.exec(line)) !== null) {
+			if (match.index > lastIndex) {
+				parent.appendText(line.slice(lastIndex, match.index));
+			}
+			if (match[1] !== undefined) {
+				parent.createEl('code', { text: match[1] });
+			} else if (match[2] !== undefined && match[3] !== undefined) {
+				parent.createEl('a', {
+					text: match[2],
+					attr: { href: match[3], target: '_blank', rel: 'noopener noreferrer' },
+				});
+			} else if (match[4] !== undefined) {
+				parent.createEl('del', { text: match[4] });
+			} else if (match[5] !== undefined || match[6] !== undefined) {
+				parent.createEl('strong', { text: match[5] ?? match[6] ?? '' });
+			} else if (match[7] !== undefined || match[8] !== undefined) {
+				parent.createEl('em', { text: match[7] ?? match[8] ?? '' });
+			}
+			lastIndex = tokenRe.lastIndex;
+		}
+		if (lastIndex < line.length) {
+			parent.appendText(line.slice(lastIndex));
+		}
+	}
+
+	private renderMarkdownDom(parent: HTMLElement, text: string): void {
+		if (!text) return;
+		const src = String(text).replace(/\r\n/g, '\n');
+		const parts = src.split(/(```[\s\S]*?```)/g);
+		for (const part of parts) {
+			if (!part) continue;
+			if (part.startsWith('```') && part.endsWith('```')) {
+				const code = part.slice(3, -3).trim();
+				const pre = parent.createEl('pre', { cls: 've-cl-md-code-block' });
+				pre.createEl('code', { text: code });
+				continue;
+			}
+			const lines = part.split('\n');
+			let i = 0;
+			let needBreak = false;
+			while (i < lines.length) {
+				const line = lines[i] ?? '';
+				const ulMatch = /^[ \t]*[-*]\s+(.*)$/.exec(line);
+				const olMatch = /^[ \t]*\d+\.\s+(.*)$/.exec(line);
+				const headingMatch = /^(#{1,4})\s+(.*)$/.exec(line);
+				if (ulMatch) {
+					const ul = parent.createEl('ul', { cls: 've-cl-md-list' });
+					while (i < lines.length) {
+						const m = /^[ \t]*[-*]\s+(.*)$/.exec(lines[i] ?? '');
+						if (!m) break;
+						const li = ul.createEl('li');
+						this.renderInlineMarkdown(li, m[1] ?? '');
+						i++;
+					}
+					needBreak = false;
+				} else if (olMatch) {
+					const ol = parent.createEl('ol', { cls: 've-cl-md-list' });
+					while (i < lines.length) {
+						const m = /^[ \t]*\d+\.\s+(.*)$/.exec(lines[i] ?? '');
+						if (!m) break;
+						const li = ol.createEl('li');
+						this.renderInlineMarkdown(li, m[1] ?? '');
+						i++;
+					}
+					needBreak = false;
+				} else if (headingMatch) {
+					const level = (headingMatch[1]?.length ?? 4) as 1 | 2 | 3 | 4;
+					const tag = ('h' + level) as 'h1' | 'h2' | 'h3' | 'h4';
+					const el = parent.createEl(tag);
+					this.renderInlineMarkdown(el, headingMatch[2] ?? '');
+					i++;
+					needBreak = false;
+				} else if (/^(---|[*]{3}|___)$/.test(line)) {
+					parent.createEl('hr');
+					i++;
+					needBreak = false;
+				} else if (/^>\s?/.test(line)) {
+					const bq = parent.createEl('blockquote');
+					let first = true;
+					while (i < lines.length && /^>\s?/.test(lines[i] ?? '')) {
+						if (!first) bq.createEl('br');
+						this.renderInlineMarkdown(bq, (lines[i] ?? '').replace(/^>\s?/, ''));
+						first = false;
+						i++;
+					}
+					needBreak = false;
+				} else {
+					if (needBreak) parent.createEl('br');
+					if (line) this.renderInlineMarkdown(parent, line);
+					needBreak = true;
+					i++;
+				}
+			}
+		}
+	}
+
+	private renderVoiceBlocksDom(parent: HTMLElement, text: string): void {
+		const blocks = parseChangelogVoiceBlocks(text);
+		for (const voiceBlock of blocks) {
+			if (voiceBlock.type === 'plain') {
+				const entry = parent.createDiv({ cls: 've-cl-voice-entry ve-cl-voice-plain' });
+				const label = entry.createDiv({ cls: 've-cl-voice-label' });
+				label.createSpan({ cls: 've-cl-tag ve-cl-tag-plain', text: '👤 Plain' });
+				const content = entry.createDiv({ cls: 've-cl-voice-content' });
+				this.renderMarkdownDom(content, voiceBlock.content);
+			} else if (voiceBlock.type === 'tech') {
+				const entry = parent.createDiv({ cls: 've-cl-voice-entry ve-cl-voice-tech' });
+				const label = entry.createDiv({ cls: 've-cl-voice-label' });
+				label.createSpan({ cls: 've-cl-tag ve-cl-tag-tech', text: '💻 Technical' });
+				const content = entry.createDiv({ cls: 've-cl-voice-content' });
+				this.renderMarkdownDom(content, voiceBlock.content);
+			} else {
+				const entry = parent.createDiv({ cls: 've-cl-voice-entry ve-cl-voice-legacy' });
+				this.renderMarkdownDom(entry, voiceBlock.content);
+			}
+		}
+	}
+
+	private renderVersionCardDom(parent: HTMLElement, item: RawChangelogItem): void {
+		const isUnreleased = item.ver.toLowerCase().includes('unreleased');
+		const badgeClass = isUnreleased ? 've-cl-badge-unreleased' : 've-cl-badge-release';
+		const card = parent.createDiv({ cls: 've-cl-version-card' });
+		const header = card.createDiv({ cls: 've-cl-version-card__header' });
+		const left = header.createDiv({ cls: 've-cl-version-card__left' });
+		left.createSpan({
+			cls: 've-cl-badge ' + badgeClass,
+			text: (isUnreleased ? '⚠️ ' : '🏷️ ') + item.ver,
+		});
+		if (item.title) {
+			left.createSpan({ cls: 've-cl-version-card__title', text: item.title });
+		}
+		header.createSpan({ cls: 've-cl-version-card__date', text: '📅 ' + item.date });
+
+		const body = card.createDiv({ cls: 've-cl-body' });
+		const catBlocks = item.bodyContent.split(/^###\s+/m);
+		catBlocks.forEach((block, bIdx) => {
+			if (bIdx === 0) {
+				if (block.trim()) {
+					const pre = body.createDiv({ cls: 've-cl-preamble' });
+					this.renderVoiceBlocksDom(pre, block.trim());
+				}
+				return;
+			}
+			const firstLineEnd = block.indexOf('\n');
+			const catName = (firstLineEnd !== -1 ? block.substring(0, firstLineEnd) : block).trim();
+			const catBody = (firstLineEnd !== -1 ? block.substring(firstLineEnd + 1) : '').trim();
+			const icon = CHANGELOG_CATEGORY_ICONS[catName] ?? '📌';
+			const headerClass = CHANGELOG_CATEGORY_CLASSES[catName] ?? 've-cl-added';
+			const sec = body.createDiv({ cls: 've-cl-category-section' });
+			sec.createDiv({ cls: 've-cl-sec-header ' + headerClass, text: icon + ' ' + catName });
+			this.renderVoiceBlocksDom(sec, catBody);
+		});
 	}
 
 	private populateVersionSelects(rawItems: RawChangelogItem[]): void {
@@ -211,8 +365,14 @@ export class ChangelogTabRenderer {
 		}
 
 		if (introHtml) {
-			const introEl = container.createDiv();
-			this.appendSafeHtml(introEl, introHtml);
+			const cleanIntro = (this.changelogRawMarkdown.split(/^##\s+/m)[0] ?? '')
+				.replace(/<!--[\s\S]*?-->/g, '')
+				.replace(/^#\s+Changelog\s*/im, '')
+				.trim();
+			if (cleanIntro) {
+				const introEl = container.createDiv({ cls: 've-cl-intro' });
+				this.renderMarkdownDom(introEl, cleanIntro);
+			}
 		}
 
 		for (const group of result.dateGroups) {
@@ -226,8 +386,7 @@ export class ChangelogTabRenderer {
 
 			const listEl = groupEl.createDiv({ cls: 've-cl-versions-list' });
 			for (const item of group.versions) {
-				const cardWrapper = listEl.createDiv();
-				this.appendSafeHtml(cardWrapper, buildChangelogVersionCard(item));
+				this.renderVersionCardDom(listEl, item);
 			}
 		}
 	}

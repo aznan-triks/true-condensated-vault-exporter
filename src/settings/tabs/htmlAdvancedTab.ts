@@ -130,7 +130,7 @@ export function renderHtmlAdvancedTab(host: SettingsTabHost, root: HTMLElement):
 		area.setValue(s.customCss);
 		area.setPlaceholder(':root { --ve-accent: #c0392b; }');
 		area.inputEl.rows = 6;
-		area.inputEl.style.width = '100%';
+		area.inputEl.addClass('ve-input-full');
 		area.onChange((val) => {
 			s.customCss = val;
 			host.scheduleSave();
