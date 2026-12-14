@@ -45,10 +45,10 @@ Use the **current note** commands to export its folder or create a clean Markdow
 Download `main.js`, `manifest.json`, and `styles.css` from the [latest release](https://github.com/aznan-triks/true-condensated-vault-exporter/releases). Copy them to:
 
 ```text
-<your-vault>/.obsidian/plugins/vault-exporter/
+<your-vault>/.obsidian/plugins/true-condensated-vault-exporter/
 ```
 
-Then reload Obsidian and enable **Vault Exporter** in **Settings → Community plugins**. For a local build, run `npm ci` followed by `npm run build`, then copy the same three files.
+Then reload Obsidian and enable **True Condensated Vault Exporter** in **Settings → Community plugins**. For a local build, run `npm ci` followed by `npm run build`, then copy the same three files.
 
 ## Settings worth knowing
 

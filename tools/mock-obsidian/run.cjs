@@ -124,7 +124,7 @@ function writeFixture(root) {
 	write('Knowledge Base/Note.md', '# Note\n\nA note in a folder with a space.\n');
 	write('.hidden/Secret.md', '# Secret\n\nHidden folder.\n');
 	write('Assets/pic.canvas', JSON.stringify({ nodes: [{ type: 'file', file: 'Projects/Alpha.md' }], edges: [] }));
-	write('.obsidian/plugins/vault-exporter/data.json', '{"settings":{"documentTitle":"internal"}}');
+	write('.obsidian/plugins/true-condensated-vault-exporter/data.json', '{"settings":{"documentTitle":"internal"}}');
 }
 
 async function buildPlugin() {
@@ -197,7 +197,7 @@ const has = (rel) => fs.existsSync(path.join(VAULT, rel));
 	void noop;
 
 	console.log('\n--- plugin load ---');
-	record('plugin id from manifest', plugin.manifest.id === 'vault-exporter', plugin.manifest.id);
+	record('plugin id from manifest', plugin.manifest.id === 'true-condensated-vault-exporter', plugin.manifest.id);
 	record('10 commands registered', plugin._commands.length === 10, plugin._commands.map((c) => c.id).join(', '));
 	record('settings shortcut command registered', plugin._commands.some((c) => c.id === 'open-settings'));
 	record('settings tab registered', plugin._settingTabs.length === 1);
@@ -227,7 +227,7 @@ const has = (rel) => fs.existsSync(path.join(VAULT, rel));
 	settingsBtn?.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
 	await sleep(80);
 	record('sidebar settings button opens the app settings modal', plugin.app.setting.isOpen === true);
-	record('sidebar settings button lands on the plugin settings tab', plugin.app.setting.lastTabId === 'vault-exporter', String(plugin.app.setting.lastTabId));
+	record('sidebar settings button lands on the plugin settings tab', plugin.app.setting.lastTabId === 'true-condensated-vault-exporter', String(plugin.app.setting.lastTabId));
 
 	const htmlTarget = [...view.containerEl.querySelectorAll('.ve-target')].find((row) => row.querySelector('.ve-target__label')?.textContent === 'Export as HTML document');
 	if (htmlTarget) {
